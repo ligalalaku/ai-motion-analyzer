@@ -82,7 +82,6 @@ app.innerHTML = `
 <div class="mark-camera" id="markCameraPanel" hidden><div class="mark-camera-top"><span>PHOTO MARKING · KAMERA POTRET 9:16</span><button class="mark-camera-exit" id="markCloseCamera" type="button" aria-label="Tutup kamera">✕</button></div><div class="mark-camera-stage"><video id="markCameraVideo" autoplay playsinline muted></video><img id="markCameraFrame" alt="Bingkai Photo Marking 9:16"><div class="mark-live-meta" id="markLiveMeta"><span id="markLiveDate"></span><span id="markLiveTime"></span><span id="markLiveOfficer"></span><span id="markLivePlace">Mencari lokasi…</span><span id="markLiveCoords">Menunggu GPS…</span></div></div><div class="mark-camera-bottom"><span class="mark-camera-hint">Pastikan objek berada di dalam bingkai</span><button class="mark-shutter" id="markCapture" type="button" aria-label="Ambil foto"><span></span></button><span class="mark-camera-mode">9:16 · HD</span></div></div>
 <div class="photo-preview-wrap"><canvas id="markPhotoCanvas"></canvas><div id="markPhotoEmpty">▧<b>Pratinjau foto</b><span>Pilih foto dari galeri untuk memulai.</span></div></div>
 <div class="photo-controls">
-<label>Nama petugas<input id="markName" maxlength="50" placeholder="Nama petugas"></label>
 <label>Lokasi / tempat<input id="markPlace" maxlength="80" placeholder="Nama tempat atau alamat"></label>
 <label>Format kamera<input value="Potret · 9:16" readonly></label><label>Bingkai aktif<input value="Bingkai resmi bingkai-a1.webp" readonly></label>
 <label>Tanggal & waktu<input id="markDate" type="datetime-local"></label>
@@ -288,6 +287,51 @@ markFrameImage.onload=()=>{markFrameCanvas.width=markFrameImage.naturalWidth;mar
 markFrameImage.onerror=()=>{markFrameReady=false;document.querySelector('#markStatus').textContent='Bingkai gagal dimuat dari aset aplikasi. Muat ulang halaman atau periksa koneksi.';};
 markFrameImage.src=MARK_FRAME_URL;
 function closeMarkCamera(){if(markCameraStream){markCameraStream.getTracks().forEach(track=>track.stop());markCameraStream=null;}if(markGpsWatch!==null&&navigator.geolocation){navigator.geolocation.clearWatch(markGpsWatch);markGpsWatch=null;}if(markGeoTimer){clearInterval(markGeoTimer);markGeoTimer=null;}markCameraVideo.srcObject=null;markCameraPanel.hidden=true;document.body.classList.remove('mark-camera-open');}
+/* Pre-camera report setup — saved locally on this device */
+const PM_STAFF_KEY='photo-marking-staff-v1';
+let markReportStatus='keluar';
+function pmLoadStaff(){
+ let names=[];try{names=JSON.parse(localStorage.getItem(PM_STAFF_KEY)||'[]');}catch{}
+ const select=document.querySelector('#markStaffSelect');select.innerHTML='<option value="">Pilih petugas tersimpan</option>';
+ names.forEach(name=>{const o=document.createElement('option');o.value=name;o.textContent=name;select.appendChild(o);});
+}
+function pmReportText(){
+ const count=Math.max(1,Math.min(999,Number(document.querySelector('#markCount').value)||1));
+ const activity=document.querySelector('#markActivity').value;
+ const verb=markReportStatus==='keluar'?'telah keluar dari dalam lapas':'telah kembali masuk ke dalam lapas';
+ return 'Izin melaporkan pak, '+count+' orang '+activity+' '+verb+'.';
+}
+function pmUpdateReport(){
+ document.querySelector('#markReportText').textContent=pmReportText();
+ document.querySelector('#markStatusOut').classList.toggle('primary',markReportStatus==='keluar');
+ document.querySelector('#markStatusIn').classList.toggle('primary',markReportStatus==='masuk');
+ document.querySelector('#markStatusOut').setAttribute('aria-pressed',String(markReportStatus==='keluar'));
+ document.querySelector('#markStatusIn').setAttribute('aria-pressed',String(markReportStatus==='masuk'));
+}
+pmLoadStaff();
+document.querySelector('#markStaffSelect').addEventListener('change',e=>{if(e.target.value){document.querySelector('#markName').value=e.target.value;updateMarkLiveOverlay();}});
+document.querySelector('#markSaveStaff').addEventListener('click',()=>{
+ const name=document.querySelector('#markName').value.trim();if(!name){document.querySelector('#markStatus').textContent='Isi nama petugas terlebih dahulu.';return;}
+ let names=[];try{names=JSON.parse(localStorage.getItem(PM_STAFF_KEY)||'[]');}catch{}
+ if(!names.includes(name))names.push(name);
+ localStorage.setItem(PM_STAFF_KEY,JSON.stringify(names));pmLoadStaff();document.querySelector('#markStaffSelect').value=name;
+ document.querySelector('#markStatus').textContent='Nama petugas disimpan di perangkat ini.';
+});
+document.querySelector('#markCountMinus').addEventListener('click',()=>{const el=document.querySelector('#markCount');el.value=Math.max(1,(Number(el.value)||1)-1);pmUpdateReport();});
+document.querySelector('#markCountPlus').addEventListener('click',()=>{const el=document.querySelector('#markCount');el.value=Math.min(999,(Number(el.value)||1)+1);pmUpdateReport();});
+document.querySelector('#markCount').addEventListener('input',pmUpdateReport);
+document.querySelector('#markActivity').addEventListener('change',pmUpdateReport);
+document.querySelector('#markStatusOut').addEventListener('click',()=>{markReportStatus='keluar';pmUpdateReport();});
+document.querySelector('#markStatusIn').addEventListener('click',()=>{markReportStatus='masuk';pmUpdateReport();});
+document.querySelector('#markCopyReport').addEventListener('click',()=>{navigator.clipboard?.writeText(pmReportText()).then(()=>document.querySelector('#markStatus').textContent='Laporan berhasil disalin.').catch(()=>document.querySelector('#markStatus').textContent='Tidak dapat menyalin otomatis.');});
+document.querySelector('#markSaveOpenCamera').addEventListener('click',()=>{
+ const name=document.querySelector('#markName').value.trim();if(!name){document.querySelector('#markStatus').textContent='Isi nama petugas sebelum membuka kamera.';document.querySelector('#markName').focus();return;}
+ const record={name,activity:document.querySelector('#markActivity').value,count:Math.max(1,Number(document.querySelector('#markCount').value)||1),status:markReportStatus,savedAt:new Date().toISOString()};
+ localStorage.setItem('photo-marking-current-report-v1',JSON.stringify(record));
+ document.querySelector('#markDate').value=markLocalDate(new Date());document.querySelector('#markStatus').textContent='Data laporan disimpan di perangkat. Membuka kamera…';
+ document.querySelector('#markOpenCamera').click();
+});
+pmUpdateReport();
 function updateMarkLiveOverlay(){
  const now=new Date(),fmt=new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'}),tf=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
  document.querySelector('#markLiveDate').textContent=fmt.format(now);
