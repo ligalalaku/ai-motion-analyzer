@@ -67,7 +67,7 @@ app.innerHTML = `
     <section class="photo-marking-panel" id="photoMarking">
 <div class="photo-heading"><div><span class="photo-kicker">PHOTO MARKING STUDIO</span><h2>PHOTO MARKING</h2><p>Tambahkan tanggal, waktu, lokasi, dan nama pada foto.</p></div><span class="photo-status">LOCAL EDIT</span></div>
 <div class="photo-upload"><label class="btn primary" for="markPhotoFile">Pilih dari galeri</label><input id="markPhotoFile" type="file" accept="image/*"><button class="btn" id="markOpenCamera" type="button">Buka kamera</button><span id="markPhotoName">Belum ada foto dipilih</span></div>
-<div class="mark-camera" id="markCameraPanel" hidden><div class="mark-camera-stage"><video id="markCameraVideo" autoplay playsinline muted></video><img id="markCameraFrame" alt="Bingkai Photo Marking 9:16"></div><div class="photo-actions"><button class="btn primary" id="markCapture" type="button">Ambil foto</button><button class="btn" id="markCloseCamera" type="button">Tutup kamera</button></div></div>
+<div class="mark-camera" id="markCameraPanel" hidden><div class="mark-camera-top"><span>PHOTO MARKING · KAMERA POTRET 9:16</span><button class="mark-camera-exit" id="markCloseCamera" type="button" aria-label="Tutup kamera">✕</button></div><div class="mark-camera-stage"><video id="markCameraVideo" autoplay playsinline muted></video><img id="markCameraFrame" alt="Bingkai Photo Marking 9:16"></div><div class="mark-camera-bottom"><span class="mark-camera-hint">Pastikan objek berada di dalam bingkai</span><button class="mark-shutter" id="markCapture" type="button" aria-label="Ambil foto"><span></span></button><span class="mark-camera-mode">9:16 · HD</span></div></div>
 <div class="photo-preview-wrap"><canvas id="markPhotoCanvas"></canvas><div id="markPhotoEmpty">▧<b>Pratinjau foto</b><span>Pilih foto dari galeri untuk memulai.</span></div></div>
 <div class="photo-controls">
 <label>Nama petugas<input id="markName" maxlength="50" placeholder="Nama petugas"></label>
@@ -275,7 +275,7 @@ const MARK_FRAME_URL=markFrameAssetUrl;
 markFrameImage.onload=()=>{markFrameCanvas.width=markFrameImage.naturalWidth;markFrameCanvas.height=markFrameImage.naturalHeight;markFrameCtx.drawImage(markFrameImage,0,0);const fw=markFrameCanvas.width,fh=markFrameCanvas.height;markFrameCtx.clearRect(Math.round(fw*.044),Math.round(fh*.095),Math.round(fw*.912),Math.round(fh*.712));markFrameReady=true;markCameraFrame.src=markFrameCanvas.toDataURL('image/png');if(markingImage)drawMarkedPhoto();};
 markFrameImage.onerror=()=>{markFrameReady=false;document.querySelector('#markStatus').textContent='Bingkai gagal dimuat dari aset aplikasi. Muat ulang halaman atau periksa koneksi.';};
 markFrameImage.src=MARK_FRAME_URL;
-function closeMarkCamera(){if(markCameraStream){markCameraStream.getTracks().forEach(track=>track.stop());markCameraStream=null;}markCameraVideo.srcObject=null;markCameraPanel.hidden=true;}
+function closeMarkCamera(){if(markCameraStream){markCameraStream.getTracks().forEach(track=>track.stop());markCameraStream=null;}markCameraVideo.srcObject=null;markCameraPanel.hidden=true;document.body.classList.remove('mark-camera-open');}
 function markLocalDate(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
 function drawCover(ctx,img,x,y,w,h){const sw=img.videoWidth||img.naturalWidth||img.width,sh=img.videoHeight||img.naturalHeight||img.height,sr=sw/sh,dr=w/h;let sx=0,sy=0,sw2=sw,sh2=sh;if(sr>dr){sw2=sh*dr;sx=(sw-sw2)/2;}else{sh2=sw/dr;sy=(sh-sh2)/2;}ctx.drawImage(img,sx,sy,sw2,sh2,x,y,w,h);}
 function drawMarkedPhoto(){
@@ -302,7 +302,7 @@ document.querySelector('#markOpenCamera').addEventListener('click',async()=>{
  try{
   closeMarkCamera();status.textContent='Meminta izin kamera…';
   markCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment'}});
-  markCameraVideo.srcObject=markCameraStream;markCameraPanel.hidden=false;
+  markCameraVideo.srcObject=markCameraStream;markCameraPanel.hidden=false;document.body.classList.add('mark-camera-open');
   await markCameraVideo.play();
   status.textContent=markFrameReady?'Kamera aktif dengan bingkai potret 9:16.':'Kamera aktif. Bingkai sedang dimuat; foto tetap dapat diambil.';
  }catch(error){
