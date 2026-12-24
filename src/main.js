@@ -69,8 +69,11 @@ app.innerHTML = `
 <div class="mark-camera" id="markCameraPanel" hidden><video id="markCameraVideo" autoplay playsinline muted></video><div class="photo-actions"><button class="btn primary" id="markCapture" type="button">Ambil foto</button><button class="btn" id="markCloseCamera" type="button">Tutup kamera</button></div></div>
 <div class="photo-preview-wrap"><canvas id="markPhotoCanvas"></canvas><div id="markPhotoEmpty">▧<b>Pratinjau foto</b><span>Pilih foto dari galeri untuk memulai.</span></div></div>
 <div class="photo-controls">
-<label>Nama / identitas<input id="markName" maxlength="50" placeholder="Masukkan nama Anda"></label>
-<label>Keterangan lokasi<input id="markPlace" maxlength="80" placeholder="Nama tempat (opsional)"></label>
+<label>Nama petugas<input id="markName" maxlength="50" placeholder="Nama petugas"></label>
+<label>Lokasi / tempat<input id="markPlace" maxlength="80" placeholder="Nama tempat atau alamat"></label>
+<label>Format foto<select id="markAspect"><option value="original">Ikuti ukuran asli</option><option value="portrait">Potret · 3:4</option><option value="landscape">Landscape · 4:3</option><option value="story">Vertikal · 9:16</option><option value="wide">Lebar · 16:9</option></select></label>
+<label>Desain bingkai<select id="markFrame"><option value="official">Dokumentasi resmi</option><option value="minimal">Minimal elegan</option><option value="navy">Navy profesional</option></select></label>
+<label>Penyesuaian foto<select id="markFit"><option value="contain">Tampilkan seluruh foto</option><option value="cover">Penuhi bingkai (potong tepi)</option></select></label>
 <label>Tanggal & waktu<input id="markDate" type="datetime-local"></label>
 <label>Koordinat GPS<input id="markCoords" placeholder="Belum tersedia" readonly></label>
 <div class="photo-actions"><button class="btn" id="markGps">Ambil lokasi GPS</button><button class="btn" id="markNow">Gunakan waktu sekarang</button></div>
@@ -289,15 +292,33 @@ document.querySelector('#markCapture').addEventListener('click',()=>{
 function markLocalDate(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
 function drawMarkedPhoto(){
  if(!markingImage)return;
- const w=markingImage.naturalWidth,h=markingImage.naturalHeight;markCanvas.width=w;markCanvas.height=h;markCtx.drawImage(markingImage,0,0,w,h);
- const name=document.querySelector('#markName').value.trim()||'PHOTO MARKING',place=document.querySelector('#markPlace').value.trim(),coords=document.querySelector('#markCoords').value.trim(),date=new Date(document.querySelector('#markDate').value||Date.now());
- const day=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'}).format(date),time=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(date);
- const lines=[name,time+'  |  '+day,place,coords].filter(Boolean),font=Math.max(16,Math.round(Math.min(w,h)*.034)),pad=font*.8,lineH=font*1.4;
- markCtx.font='600 '+font+'px Arial';const bw=Math.min(w-pad*2,Math.max(...lines.map(t=>markCtx.measureText(t).width))+pad*2),bh=lines.length*lineH+pad;
- const pos=document.querySelector('#markPosition').value,x=pos.endsWith('left')?pad:w-bw-pad,y=pos.startsWith('top')?pad:h-bh-pad,style=document.querySelector('#markStyle').value;
- markCtx.fillStyle=style==='blue'?'rgba(35,91,245,.92)':style==='light'?'rgba(255,255,255,.9)':'rgba(5,12,20,.8)';markCtx.fillRect(x,y,bw,bh);
- markCtx.fillStyle=style==='light'?'#142033':'#fff';markCtx.textBaseline='top';
- lines.forEach((line,i)=>{markCtx.font=(i===0?'700 ':'500 ')+font+'px Arial';markCtx.fillText(line,x+pad/2,y+pad/2+i*lineH,bw-pad);});
+ const sourceW=markingImage.naturalWidth,sourceH=markingImage.naturalHeight,aspect=document.querySelector('#markAspect').value;
+ let ratio=sourceW/sourceH;
+ if(aspect==='portrait')ratio=3/4;else if(aspect==='landscape')ratio=4/3;else if(aspect==='story')ratio=9/16;else if(aspect==='wide')ratio=16/9;
+ const base=1200,canvasW=Math.round(ratio>=1?base:base*ratio),canvasH=Math.round(ratio>=1?base/ratio:base);
+ const scale=Math.min(1,2400/Math.max(canvasW,canvasH));markCanvas.width=Math.round(canvasW*scale);markCanvas.height=Math.round(canvasH*scale);
+ const ctx=markCtx,w=markCanvas.width,h=markCanvas.height;ctx.clearRect(0,0,w,h);
+ const frame=document.querySelector('#markFrame').value,blue=frame!=='minimal',dark=frame==='navy';
+ const bg=dark?'#101f35':blue?'#eaf0f8':'#f4f1ea';ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
+ const pad=Math.round(Math.min(w,h)*.045),headerH=Math.round(h*.075),footerH=Math.round(h*.205),photoX=pad,photoY=headerH+pad,photoW=w-pad*2,photoH=h-headerH-footerH-pad*2;
+ ctx.fillStyle=dark?'#dbe8f7':blue?'#142c49':'#252525';ctx.font='700 '+Math.round(w*.035)+'px Arial';ctx.fillText('PHOTO DOCUMENTATION',pad,Math.round(headerH*.63));
+ ctx.fillStyle=dark?'#7fd8f4':blue?'#b18a36':'#777';ctx.font='500 '+Math.round(w*.016)+'px Arial';ctx.fillText('VERIFIED PHOTO RECORD',pad,Math.round(headerH*.88));
+ ctx.fillStyle='#101820';ctx.fillRect(photoX,photoY,photoW,photoH);
+ const fit=document.querySelector('#markFit').value,sourceRatio=sourceW/sourceH,boxRatio=photoW/photoH;
+ let dw,dh,dx,dy;
+ if(fit==='cover'){if(sourceRatio>boxRatio){dh=photoH;dw=dh*sourceRatio;dx=photoX+(photoW-dw)/2;dy=photoY;}else{dw=photoW;dh=dw/sourceRatio;dx=photoX;dy=photoY+(photoH-dh)/2;}}
+ else{const factor=Math.min(photoW/sourceW,photoH/sourceH);dw=sourceW*factor;dh=sourceH*factor;dx=photoX+(photoW-dw)/2;dy=photoY+(photoH-dh)/2;}
+ ctx.save();ctx.beginPath();ctx.rect(photoX,photoY,photoW,photoH);ctx.clip();ctx.drawImage(markingImage,dx,dy,dw,dh);ctx.restore();
+ const name=document.querySelector('#markName').value.trim()||'—',place=document.querySelector('#markPlace').value.trim()||'—',coords=document.querySelector('#markCoords').value.trim(),date=new Date(document.querySelector('#markDate').value||Date.now());
+ const day=new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'long',year:'numeric'}).format(date),time=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(date);
+ const footY=h-footerH,accent=dark?'#e0b75b':blue?'#c49a45':'#444';ctx.fillStyle=dark?'#101f35':blue?'#142c49':'#fff';ctx.fillRect(0,footY,w,footerH);
+ ctx.fillStyle=accent;ctx.fillRect(pad,footY+Math.round(footerH*.13),Math.round(w*.012),Math.round(footerH*.72));
+ const tx=pad+Math.round(w*.04),col2=Math.round(w*.52),row1=footY+Math.round(footerH*.32),row2=footY+Math.round(footerH*.70);
+ const light=dark||blue;ctx.fillStyle=light?'#fff':'#252525';ctx.font='700 '+Math.round(w*.018)+'px Arial';
+ ctx.fillText('TANGGAL',tx,row1);ctx.fillText('JAM',col2,row1);ctx.fillText('LOKASI',tx,row2);ctx.fillText('PETUGAS',col2,row2);
+ ctx.font='500 '+Math.round(w*.022)+'px Arial';ctx.fillText(day,tx,row1+Math.round(w*.032),col2-tx-Math.round(w*.025));ctx.fillText(time,col2,row1+Math.round(w*.032),w-col2-pad);
+ ctx.fillText(place,tx,row2+Math.round(w*.032),col2-tx-Math.round(w*.025));ctx.fillText(name,col2,row2+Math.round(w*.032),w-col2-pad);
+ if(coords){ctx.font='500 '+Math.round(w*.014)+'px Arial';ctx.fillStyle=light?'#b9c9d8':'#666';ctx.fillText('GPS  '+coords,tx,h-Math.round(footerH*.045),w-tx-pad);}
  document.querySelector('#markPhotoEmpty').hidden=true;document.querySelector('#markDownload').disabled=false;
 }
 document.querySelector('#markPhotoFile').addEventListener('change',async e=>{
@@ -310,7 +331,7 @@ document.querySelector('#markPhotoFile').addEventListener('change',async e=>{
  drawMarkedPhoto();document.querySelector('#markStatus').textContent=(gps?'GPS EXIF ditemukan. ':'GPS EXIF tidak ditemukan. ')+(dt?'Waktu EXIF ditemukan.':'Waktu saat ini digunakan.');
  };img.onerror=()=>document.querySelector('#markStatus').textContent='Foto tidak dapat dibuka.';img.src=markingUrl;e.target.value='';
 });
-['markName','markPlace','markDate','markPosition','markStyle'].forEach(id=>document.querySelector('#'+id).addEventListener('input',drawMarkedPhoto));
+['markName','markPlace','markDate','markPosition','markStyle','markAspect','markFrame','markFit'].forEach(id=>document.querySelector('#'+id).addEventListener('input',drawMarkedPhoto));
 document.querySelector('#markGps').addEventListener('click',()=>{const status=document.querySelector('#markStatus');if(!navigator.geolocation){status.textContent='GPS tidak didukung browser.';return;}status.textContent='Meminta izin lokasi…';navigator.geolocation.getCurrentPosition(p=>{document.querySelector('#markCoords').value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);drawMarkedPhoto();status.textContent='Lokasi perangkat berhasil diambil. Ini lokasi saat tombol ditekan.';},e=>status.textContent='Lokasi tidak tersedia: '+e.message,{enableHighAccuracy:true,timeout:12000,maximumAge:0});});
 document.querySelector('#markNow').addEventListener('click',()=>{document.querySelector('#markDate').value=markLocalDate(new Date());drawMarkedPhoto();});
 document.querySelector('#markDownload').addEventListener('click',()=>{if(!markingImage)return;markCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-marking-'+Date.now()+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/jpeg',.94);});
