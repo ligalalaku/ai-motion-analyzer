@@ -77,8 +77,7 @@ app.innerHTML = `
 <label>Tanggal & waktu<input id="markDate" type="datetime-local"></label>
 <label>Koordinat GPS<input id="markCoords" placeholder="Belum tersedia" readonly></label>
 <div class="photo-actions"><button class="btn" id="markGps">Ambil lokasi GPS</button><button class="btn" id="markNow">Gunakan waktu sekarang</button></div>
-<label>Posisi<select id="markPosition"><option value="bottom-left">Bawah kiri</option><option value="bottom-right">Bawah kanan</option><option value="top-left">Atas kiri</option><option value="top-right">Atas kanan</option></select></label>
-<label>Gaya<select id="markStyle"><option value="blue">Biru tegas</option><option value="dark">Gelap transparan</option><option value="light">Putih minimalis</option></select></label>
+
 </div>
 <div class="photo-actions"><button class="btn primary" id="markDownload" disabled>Unduh foto bertanda</button><button class="btn" id="markReset">Reset</button></div>
 <p class="photo-disclaimer">GPS perangkat menunjukkan lokasi saat tombol ditekan, bukan bukti lokasi pengambilan foto. Jika tersedia, tanggal dan koordinat EXIF asli akan digunakan.</p>
