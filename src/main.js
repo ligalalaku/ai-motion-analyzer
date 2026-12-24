@@ -371,21 +371,33 @@ function drawCover(ctx,img,x,y,w,h){const sw=img.videoWidth||img.naturalWidth||i
 function drawMarkedPhoto(){
  if(!markingImage)return;
  if(!markFrameReady){document.querySelector('#markPhotoEmpty').hidden=false;document.querySelector('#markStatus').textContent='Foto sudah diproses, tetapi bingkai belum siap dimuat.';return;}
- const fw=markFrameCanvas.width,fh=markFrameCanvas.height;markCanvas.width=fw;markCanvas.height=fh;markCtx.clearRect(0,0,fw,fh);
+ /* Compose a 3:4 share canvas while preserving the complete original 9:16 frame. */
+ const fw=markFrameCanvas.width,fh=markFrameCanvas.height;
+ const frameOutH=1440,frameOutW=Math.round(frameOutH*fw/fh);
+ const frameOut=document.createElement('canvas');frameOut.width=frameOutW;frameOut.height=frameOutH;
+ const fctx=frameOut.getContext('2d');
+ const sx=frameOutW/fw,sy=frameOutH/fh;
  const px=Math.round(fw*.044),py=Math.round(fh*.095),pw=Math.round(fw*.912),ph=Math.round(fh*.712);
- drawCover(markCtx,markingImage,px,py,pw,ph);markCtx.drawImage(markFrameCanvas,0,0);
+ fctx.save();fctx.scale(sx,sy);drawCover(fctx,markingImage,px,py,pw,ph);fctx.drawImage(markFrameCanvas,0,0);fctx.restore();
  const date=new Date(document.querySelector('#markDate').value||Date.now()),name=document.querySelector('#markName').value.trim(),place=document.querySelector('#markPlace').value.trim(),coords=document.querySelector('#markCoords').value.trim();
  const dateText=new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'}).format(date),timeText=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',hour12:false}).format(date);
- const textStyle='#f7fbff',font=Math.round(fw*.021);markCtx.fillStyle=textStyle;markCtx.textBaseline='middle';markCtx.font='600 '+font+'px Arial';
- const write=(txt,x,y,max)=>{if(txt)markCtx.fillText(txt,x,y,max);};
+ const font=Math.round(fw*.021*sx);fctx.fillStyle='#f7fbff';fctx.textBaseline='middle';fctx.font='600 '+font+'px Arial';
+ const write=(txt,x,y,max)=>{if(txt)fctx.fillText(txt,Math.round(x*sx),Math.round(y*sy),Math.round(max*sx));};
  write(dateText,Math.round(fw*.125),Math.round(fh*.871),Math.round(fw*.19));
  write(timeText,Math.round(fw*.437),Math.round(fh*.871),Math.round(fw*.16));
  write(name,Math.round(fw*.72),Math.round(fh*.871),Math.round(fw*.23));
  write(place,Math.round(fw*.12),Math.round(fh*.956),Math.round(fw*.37));
  write(coords,Math.round(fw*.65),Math.round(fh*.956),Math.round(fw*.30));
+ markCanvas.width=1080;markCanvas.height=1440;
+ const out=markCanvas.getContext('2d');
+ const bg=out.createLinearGradient(0,0,1080,1440);bg.addColorStop(0,'#0b1b2c');bg.addColorStop(.5,'#071321');bg.addColorStop(1,'#101b2a');
+ out.fillStyle=bg;out.fillRect(0,0,1080,1440);
+ const frameX=Math.round((1080-frameOutW)/2);
+ out.drawImage(frameOut,frameX,0,frameOutW,1440);
+ /* Subtle side rails complete the 3:4 share layout without cropping the frame. */
+ out.fillStyle='#c69b3c';out.fillRect(0,0,5,1440);out.fillRect(1075,0,5,1440);
  document.querySelector('#markPhotoEmpty').hidden=true;document.querySelector('#markDownload').disabled=false;
-}
-document.querySelector('#markOpenCamera').addEventListener('click',async()=>{
+}document.querySelector('#markOpenCamera').addEventListener('click',async()=>{
  const status=document.querySelector('#markStatus');
  if(!window.isSecureContext){status.textContent='Kamera memerlukan koneksi HTTPS. Buka situs GitHub Pages melalui https://.';return;}
  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status.textContent='Browser tidak menyediakan akses kamera. Buka situs ini di Chrome dan izinkan kamera.';return;}
@@ -439,7 +451,7 @@ async function markGetLocation(auto=false){
 }
 document.querySelector('#markGps').addEventListener('click',()=>markGetLocation(false));
 document.querySelector('#markNow').addEventListener('click',()=>{document.querySelector('#markDate').value=markLocalDate(new Date());drawMarkedPhoto();});
-document.querySelector('#markDownload').addEventListener('click',()=>{if(!markingImage)return;markCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-marking-portrait-'+Date.now()+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/jpeg',.94);});
+document.querySelector('#markDownload').addEventListener('click',()=>{if(!markingImage)return;markCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-marking-3x4-'+Date.now()+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/jpeg',.94);});
 document.querySelector('#markReset').addEventListener('click',()=>{closeMarkCamera();markingImage=null;if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=null;markCanvas.width=markCanvas.height=0;document.querySelector('#markPhotoFile').value='';document.querySelector('#markPhotoName').textContent='Belum ada foto dipilih';document.querySelector('#markPhotoEmpty').hidden=false;document.querySelector('#markDownload').disabled=true;document.querySelector('#markStatus').textContent='Pratinjau dibersihkan.';});
 const video = document.querySelector('#video');
 const stage = document.querySelector('#stage');
