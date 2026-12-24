@@ -67,7 +67,7 @@ app.innerHTML = `
     <section class="photo-marking-panel" id="photoMarking">
 <div class="photo-heading"><div><span class="photo-kicker">PHOTO MARKING STUDIO</span><h2>PHOTO MARKING</h2><p>Tambahkan tanggal, waktu, lokasi, dan nama pada foto.</p></div><span class="photo-status">LOCAL EDIT</span></div>
 <div class="photo-upload"><label class="btn primary" for="markPhotoFile">Pilih dari galeri</label><input id="markPhotoFile" type="file" accept="image/*"><button class="btn" id="markOpenCamera" type="button">Buka kamera</button><span id="markPhotoName">Belum ada foto dipilih</span></div>
-<div class="mark-camera" id="markCameraPanel" hidden><div class="mark-camera-top"><span>PHOTO MARKING · KAMERA POTRET 9:16</span><button class="mark-camera-exit" id="markCloseCamera" type="button" aria-label="Tutup kamera">✕</button></div><div class="mark-camera-stage"><video id="markCameraVideo" autoplay playsinline muted></video><img id="markCameraFrame" alt="Bingkai Photo Marking 9:16"></div><div class="mark-camera-bottom"><span class="mark-camera-hint">Pastikan objek berada di dalam bingkai</span><button class="mark-shutter" id="markCapture" type="button" aria-label="Ambil foto"><span></span></button><span class="mark-camera-mode">9:16 · HD</span></div></div>
+<div class="mark-camera" id="markCameraPanel" hidden><div class="mark-camera-top"><span>PHOTO MARKING · KAMERA POTRET 9:16</span><button class="mark-camera-exit" id="markCloseCamera" type="button" aria-label="Tutup kamera">✕</button></div><div class="mark-camera-stage"><video id="markCameraVideo" autoplay playsinline muted></video><img id="markCameraFrame" alt="Bingkai Photo Marking 9:16"><div class="mark-live-meta" id="markLiveMeta"><span id="markLiveDate"></span><span id="markLiveTime"></span><span id="markLiveOfficer"></span><span id="markLivePlace">Mencari lokasi…</span><span id="markLiveCoords">Menunggu GPS…</span></div></div><div class="mark-camera-bottom"><span class="mark-camera-hint">Pastikan objek berada di dalam bingkai</span><button class="mark-shutter" id="markCapture" type="button" aria-label="Ambil foto"><span></span></button><span class="mark-camera-mode">9:16 · HD</span></div></div>
 <div class="photo-preview-wrap"><canvas id="markPhotoCanvas"></canvas><div id="markPhotoEmpty">▧<b>Pratinjau foto</b><span>Pilih foto dari galeri untuk memulai.</span></div></div>
 <div class="photo-controls">
 <label>Nama petugas<input id="markName" maxlength="50" placeholder="Nama petugas"></label>
@@ -267,7 +267,7 @@ selectSecretTool('encoding');
 
 
 /* Photo Marking — fixed portrait 9:16 using uploaded frame asset */
-let markingImage=null,markingUrl=null,markCameraStream=null,markFrameReady=false;
+let markingImage=null,markingUrl=null,markCameraStream=null,markFrameReady=false,markGpsWatch=null,markGeoTimer=null,markLastGeo=null,markLastReverse=0,markLivePlace='Mencari lokasi…',markLiveCoords='Menunggu GPS…';
 const markCanvas=document.querySelector('#markPhotoCanvas'),markCtx=markCanvas.getContext('2d');
 const markCameraPanel=document.querySelector('#markCameraPanel'),markCameraVideo=document.querySelector('#markCameraVideo'),markCameraFrame=document.querySelector('#markCameraFrame');
 const markFrameImage=new Image(),markFrameCanvas=document.createElement('canvas'),markFrameCtx=markFrameCanvas.getContext('2d');
@@ -275,7 +275,37 @@ const MARK_FRAME_URL=markFrameAssetUrl;
 markFrameImage.onload=()=>{markFrameCanvas.width=markFrameImage.naturalWidth;markFrameCanvas.height=markFrameImage.naturalHeight;markFrameCtx.drawImage(markFrameImage,0,0);const fw=markFrameCanvas.width,fh=markFrameCanvas.height;markFrameCtx.clearRect(Math.round(fw*.044),Math.round(fh*.095),Math.round(fw*.912),Math.round(fh*.712));markFrameReady=true;markCameraFrame.src=markFrameCanvas.toDataURL('image/png');if(markingImage)drawMarkedPhoto();};
 markFrameImage.onerror=()=>{markFrameReady=false;document.querySelector('#markStatus').textContent='Bingkai gagal dimuat dari aset aplikasi. Muat ulang halaman atau periksa koneksi.';};
 markFrameImage.src=MARK_FRAME_URL;
-function closeMarkCamera(){if(markCameraStream){markCameraStream.getTracks().forEach(track=>track.stop());markCameraStream=null;}markCameraVideo.srcObject=null;markCameraPanel.hidden=true;document.body.classList.remove('mark-camera-open');}
+function closeMarkCamera(){if(markCameraStream){markCameraStream.getTracks().forEach(track=>track.stop());markCameraStream=null;}if(markGpsWatch!==null&&navigator.geolocation){navigator.geolocation.clearWatch(markGpsWatch);markGpsWatch=null;}if(markGeoTimer){clearInterval(markGeoTimer);markGeoTimer=null;}markCameraVideo.srcObject=null;markCameraPanel.hidden=true;document.body.classList.remove('mark-camera-open');}
+function updateMarkLiveOverlay(){
+ const now=new Date(),fmt=new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'}),tf=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
+ document.querySelector('#markLiveDate').textContent=fmt.format(now);
+ document.querySelector('#markLiveTime').textContent=tf.format(now);
+ document.querySelector('#markLiveOfficer').textContent=document.querySelector('#markName').value.trim()||'Petugas';
+ document.querySelector('#markLivePlace').textContent=markLivePlace;
+ document.querySelector('#markLiveCoords').textContent=markLiveCoords;
+}
+function markReverseLookup(lat,lon){
+ const now=Date.now();if(now-markLastReverse<45000)return;markLastReverse=now;
+ const url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)+'&zoom=12&addressdetails=1';
+ fetch(url,{headers:{'Accept':'application/json'}}).then(r=>{if(!r.ok)throw Error('reverse geocode failed');return r.json();}).then(data=>{
+  const a=data.address||{},locality=a.city||a.town||a.village||a.municipality||a.suburb||a.county||'',region=a.state||a.province||'',country=a.country||'Indonesia';
+  const parts=[locality,region,country].filter(Boolean);if(parts.length){markLivePlace=parts.join(', ');document.querySelector('#markPlace').value=markLivePlace;}
+  updateMarkLiveOverlay();drawMarkedPhoto();
+ }).catch(()=>{markLivePlace='Nama lokasi belum tersedia';updateMarkLiveOverlay();});
+}
+function startMarkLiveLocation(){
+ markLivePlace='Mencari lokasi…';markLiveCoords='Menunggu GPS…';markLastReverse=0;updateMarkLiveOverlay();
+ if(!navigator.geolocation){markLivePlace='GPS tidak didukung';updateMarkLiveOverlay();return;}
+ markGpsWatch=navigator.geolocation.watchPosition(p=>{
+  const lat=p.coords.latitude,lon=p.coords.longitude;
+  markLiveCoords=lat.toFixed(6)+', '+lon.toFixed(6);
+  document.querySelector('#markCoords').value=markLiveCoords;
+  const moved=!markLastGeo||Math.abs(lat-markLastGeo.lat)+Math.abs(lon-markLastGeo.lon)>0.001;
+  if(moved){markLastGeo={lat,lon};markReverseLookup(lat,lon);}
+  updateMarkLiveOverlay();drawMarkedPhoto();
+ },e=>{markLivePlace=e.code===1?'Izin lokasi ditolak':'GPS belum tersedia';markLiveCoords='Koordinat belum tersedia';updateMarkLiveOverlay();},{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
+ markGeoTimer=setInterval(updateMarkLiveOverlay,1000);
+}
 function markLocalDate(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
 function drawCover(ctx,img,x,y,w,h){const sw=img.videoWidth||img.naturalWidth||img.width,sh=img.videoHeight||img.naturalHeight||img.height,sr=sw/sh,dr=w/h;let sx=0,sy=0,sw2=sw,sh2=sh;if(sr>dr){sw2=sh*dr;sx=(sw-sw2)/2;}else{sh2=sw/dr;sy=(sh-sh2)/2;}ctx.drawImage(img,sx,sy,sw2,sh2,x,y,w,h);}
 function drawMarkedPhoto(){
@@ -304,7 +334,7 @@ document.querySelector('#markOpenCamera').addEventListener('click',async()=>{
   markCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment'}});
   markCameraVideo.srcObject=markCameraStream;markCameraPanel.hidden=false;document.body.classList.add('mark-camera-open');
   await markCameraVideo.play();
-  status.textContent=markFrameReady?'Kamera aktif dengan bingkai potret 9:16.':'Kamera aktif. Bingkai sedang dimuat; foto tetap dapat diambil.';
+  status.textContent=markFrameReady?'Kamera aktif dengan bingkai potret 9:16 dan GPS langsung.':'Kamera aktif. Bingkai sedang dimuat; foto tetap dapat diambil.';startMarkLiveLocation();
  }catch(error){
   closeMarkCamera();
   const reasons={NotAllowedError:'Izin kamera ditolak. Buka pengaturan situs di Chrome lalu izinkan Kamera.',NotFoundError:'Kamera tidak ditemukan pada perangkat.',NotReadableError:'Kamera sedang digunakan aplikasi lain. Tutup aplikasi kamera lain lalu coba lagi.',OverconstrainedError:'Pengaturan kamera tidak didukung perangkat. Coba lagi dengan kamera standar.',SecurityError:'Akses kamera diblokir oleh pengaturan keamanan browser.'};
@@ -321,7 +351,7 @@ document.querySelector('#markPhotoFile').addEventListener('change',async e=>{
  const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){document.querySelector('#markStatus').textContent='Pilih gambar yang valid.';return;}if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(file);const img=new Image();
  img.onload=async()=>{markingImage=img;document.querySelector('#markPhotoName').textContent=file.name;let gps=null,exif=null;try{gps=await exifr.gps(file);exif=await exifr.parse(file,['DateTimeOriginal','CreateDate']);}catch{}const dt=exif?.DateTimeOriginal||exif?.CreateDate;document.querySelector('#markDate').value=dt instanceof Date?markLocalDate(dt):markLocalDate(new Date());document.querySelector('#markCoords').value=gps?.latitude!=null&&gps?.longitude!=null?gps.latitude.toFixed(6)+', '+gps.longitude.toFixed(6):'';drawMarkedPhoto();document.querySelector('#markStatus').textContent=(gps?'GPS EXIF ditemukan. ':'GPS EXIF tidak ditemukan. ')+(dt?'Waktu EXIF ditemukan.':'Waktu saat ini digunakan.')+' Bingkai potret 9:16 diterapkan.';};img.onerror=()=>document.querySelector('#markStatus').textContent='Foto tidak dapat dibuka.';img.src=markingUrl;e.target.value='';
 });
-['markName','markPlace','markDate','markCoords'].forEach(id=>document.querySelector('#'+id).addEventListener('input',drawMarkedPhoto));
+['markName','markPlace','markDate','markCoords'].forEach(id=>document.querySelector('#'+id).addEventListener('input',()=>{if(id==='markName')updateMarkLiveOverlay();drawMarkedPhoto();}));
 async function markGetLocation(auto=false){
  const status=document.querySelector('#markStatus'),placeInput=document.querySelector('#markPlace'),coordInput=document.querySelector('#markCoords');
  if(!navigator.geolocation){status.textContent='GPS tidak didukung browser.';return;}
