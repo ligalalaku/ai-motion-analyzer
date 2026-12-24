@@ -11,13 +11,14 @@ app.innerHTML = `
 
     <section class="activity-panel secret-panel" id="secretMessages">
       <div class="evidence-title"><div><span class="report-kicker">PRIVATE TEXT LAB</span><h2>SECRET MESSAGES</h2></div><span class="light-badge">TWO-WAY</span></div>
-      <p class="activity-hint">Gunakan alat ini untuk mengubah tulisan menjadi kode, lalu mengembalikannya menjadi tulisan biasa. Ikuti tiga langkah berikut.</p>
-      <div class="secret-howto">
-        <div><b>1. Tulis atau masukkan pesan</b><span>Ketik kalimat pada kolom masukan, atau pilih file pesan yang pernah diunduh.</span></div>
-        <div><b>2. Pilih jenis kode dan tindakan</b><span>Pilih “Jadikan kode” untuk menyamarkan tulisan, atau “Kembalikan ke tulisan” untuk membaca kode.</span></div>
-        <div><b>3. Proses dan simpan</b><span>Hasil akan muncul di kolom bawah. Unduh paket agar bisa dimasukkan kembali kapan saja.</span></div>
+      <p class="activity-hint">Pilih alat yang ingin kamu gunakan. Setiap fitur dibuka terpisah agar halaman lebih ringkas.</p>
+      <div class="secret-tool-menu" role="tablist" aria-label="Menu Secret Messages">
+        <button class="secret-tool-tab active" type="button" data-tool="encoding" aria-selected="true"><span>⌨️</span><b>ENCODING</b><small>Binary · Base64 · ROT13</small></button>
+        <button class="secret-tool-tab" type="button" data-tool="qr" aria-selected="false"><span>▦</span><b>QR MESSAGE</b><small>Buat & pindai kode QR</small></button>
+        <button class="secret-tool-tab" type="button" data-tool="aes" aria-selected="false"><span>🔐</span><b>AES-256</b><small>Enkripsi & dekripsi</small></button>
       </div>
-      <div class="secret-mode-card">
+      <div class="secret-tool-description" id="secretToolDescription">Encoding digunakan untuk mengubah bentuk teks menjadi Binary, Base64, atau ROT13. Ini bukan enkripsi keamanan.</div>
+      <div class="secret-tool-panel active" id="secretToolEncoding">      <div class="secret-mode-card">
         <label class="secret-choice-label" for="secretMode">LANGKAH 1 · PILIH YANG INGIN KAMU LAKUKAN</label>
         <select id="secretMode" class="secret-mode-select"><option value="encode">✍️  Saya punya pesan dan ingin mengubahnya menjadi kode</option><option value="decode">📖  Saya punya kode dan ingin membacanya menjadi pesan</option></select>
         <div id="secretModeGuide" class="secret-mode-guide">Ketik pesan biasa, lalu pilih jenis kode yang ingin digunakan.</div>
@@ -33,7 +34,8 @@ app.innerHTML = `
       <label class="secret-label" for="secretOutput"><span id="secretOutputLabel">HASIL KODE · SIAP DISALIN ATAU DIUNDUH</span></label><textarea id="secretOutput" rows="6" readonly placeholder="Kode hasil perubahan akan tampil di sini…"></textarea>
       <div class="actions secret-actions"><button class="btn" id="secretCopy" disabled>Salin hasil</button><button class="btn" id="secretDownload" disabled>Unduh paket pesan</button><button class="btn" id="secretUseOutput" disabled>Pindahkan hasil ke masukan</button></div>
       <p class="secret-note"><b>Perhatian:</b> Bilangan biner, Base64, dan ROT13 adalah cara mengubah bentuk tulisan, bukan pengamanan rahasia yang kuat. Jangan gunakan untuk menyimpan kata sandi atau data penting.</p>
-      <section class="aes-panel qr-panel">
+      </div>
+      <section class="aes-panel qr-panel secret-tool-panel" id="secretToolQr">
         <div class="evidence-title"><div><span class="report-kicker">QR SECRET MESSAGE</span><h2>QR MESSAGE GENERATOR</h2></div><span class="light-badge">SCAN & SHARE</span></div>
         <p class="activity-hint">Buat kode QR dari teks biasa atau paket AES-256 yang sudah dienkripsi. Untuk pesan rahasia, gunakan paket AES-256, bukan teks biasa.</p>
         <label class="secret-label" for="qrMode">SUMBER ISI QR</label>
@@ -46,7 +48,7 @@ app.innerHTML = `
         <div id="qrResult" class="qr-result" hidden><canvas id="qrCanvas" aria-label="Kode QR pesan"></canvas><div class="actions"><button class="btn" id="qrDownload">Unduh gambar QR</button></div></div>
         <p class="secret-note"><b>Privasi:</b> QR berisi teks biasa dapat dibaca siapa pun yang memindainya. Untuk membagikan pesan rahasia, buat paket AES-256 terlebih dahulu, lalu masukkan paket JSON-nya ke sini. Ukuran paket yang besar dapat menghasilkan QR yang padat dan sulit dipindai.</p>
       </section>
-      <section class="aes-panel">
+      <section class="aes-panel secret-tool-panel" id="secretToolAes">
         <div class="evidence-title"><div><span class="report-kicker">SECURE MESSAGE</span><h2>AES-256 ENCRYPTION</h2></div><span class="light-badge">AES-GCM</span></div>
         <p class="activity-hint">Enkripsi dan dekripsi berjalan di perangkat ini. Passphrase tidak dikirim atau disimpan oleh aplikasi.</p>
         <label class="secret-label" for="aesMode">TINDAKAN</label><select id="aesMode" class="secret-mode-select"><option value="encrypt">Enkripsi pesan</option><option value="decrypt">Dekripsi paket</option></select>
@@ -214,6 +216,16 @@ document.querySelector('#qrPackageFile').addEventListener('change',async event=>
 document.querySelector('#qrGenerate').addEventListener('click',async()=>{const input=document.querySelector('#qrInput').value.trim(),mode=document.querySelector('#qrMode').value,status=document.querySelector('#qrStatus'),canvas=document.querySelector('#qrCanvas');try{if(!input)throw Error('Masukkan teks atau paket terlebih dahulu.');if(mode==='aes'){const p=JSON.parse(input);if(p.app!=='AI Motion Analyzer - Secret Messages'||p.format!=='aes-256-gcm'||p.kdf!=='PBKDF2-SHA-256')throw Error('Isi bukan paket AES-256 yang dikenali.');}if(input.length>5000)throw Error('Isi terlalu panjang untuk QR yang praktis. Maksimal 5.000 karakter.');status.textContent='Membuat kode QR…';await QRCode.toCanvas(canvas,input,{errorCorrectionLevel:'M',margin:3,width:320,color:{dark:'#061b16',light:'#ffffff'}});document.querySelector('#qrResult').hidden=false;status.textContent='Kode QR berhasil dibuat. Pindai dengan kamera untuk menguji isinya.';}catch(e){document.querySelector('#qrResult').hidden=true;status.textContent='QR gagal dibuat: '+e.message;}});
 document.querySelector('#qrDownload').addEventListener('click',()=>{const canvas=document.querySelector('#qrCanvas'),a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='secret-message-qr.png';a.click();});
 document.querySelector('#qrClear').addEventListener('click',()=>{document.querySelector('#qrInput').value='';document.querySelector('#qrPackageFile').value='';document.querySelector('#qrFileName').textContent='Opsional untuk paket AES';document.querySelector('#qrResult').hidden=true;document.querySelector('#qrStatus').textContent='Kolom QR dibersihkan.';});
+
+
+const secretToolDescriptions={encoding:'Encoding mengubah bentuk teks menjadi Binary, Base64, atau ROT13. Ini bukan enkripsi keamanan.',qr:'QR Message mengubah teks atau paket AES-256 menjadi gambar QR yang bisa dipindai. Untuk pesan rahasia, gunakan paket AES.',aes:'AES-256-GCM melindungi isi pesan dengan passphrase. Simpan passphrase secara terpisah dari paket terenkripsi.'};
+function selectSecretTool(tool){
+ document.querySelectorAll('.secret-tool-tab').forEach(button=>{const active=button.dataset.tool===tool;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
+ document.querySelectorAll('.secret-tool-panel').forEach(panel=>panel.classList.toggle('active',panel.id==='secretTool'+tool.charAt(0).toUpperCase()+tool.slice(1)));
+ document.querySelector('#secretToolDescription').textContent=secretToolDescriptions[tool];
+}
+document.querySelectorAll('.secret-tool-tab').forEach(button=>button.addEventListener('click',()=>selectSecretTool(button.dataset.tool)));
+selectSecretTool('encoding');
 
 const video = document.querySelector('#video');
 const stage = document.querySelector('#stage');
