@@ -37,7 +37,7 @@ app.innerHTML = `
         <p class="activity-hint">Enkripsi dan dekripsi berjalan di perangkat ini. Passphrase tidak dikirim atau disimpan oleh aplikasi.</p>
         <label class="secret-label" for="aesMode">TINDAKAN</label><select id="aesMode" class="secret-mode-select"><option value="encrypt">Enkripsi pesan</option><option value="decrypt">Dekripsi paket</option></select>
         <label class="secret-label" for="aesPassword">PASSPHRASE</label><input id="aesPassword" type="password" autocomplete="new-password" placeholder="Minimal 10 karakter">
-        <label class="secret-label" for="aesInput"><span id="aesInputLabel">PESAN YANG AKAN DIENKRIPSI</span></label><textarea id="aesInput" rows="5" placeholder="Tulis pesan rahasia…"></textarea>
+        <label class="secret-label" for="aesInput"><span id="aesInputLabel">PESAN YANG AKAN DIENKRIPSI</span></label><div class="aes-file-row"><label class="btn aes-file-button" for="aesPackageFile">📂 Pilih Paket JSON</label><input id="aesPackageFile" type="file" accept=".json,application/json"><span id="aesFileName" class="aes-file-name">Belum ada file dipilih</span></div><textarea id="aesInput" rows="5" placeholder="Tulis pesan rahasia…"></textarea>
         <div class="actions secret-actions"><button class="btn primary" id="aesProcess">Enkripsi sekarang</button><button class="btn" id="aesClear">Bersihkan</button></div>
         <div id="aesStatus" class="activity-hint" aria-live="polite">Siap digunakan.</div>
         <label class="secret-label" for="aesOutput">HASIL / PAKET TERENKRIPSI</label><textarea id="aesOutput" rows="6" readonly placeholder="Hasil akan muncul di sini…"></textarea>
@@ -170,6 +170,23 @@ async function runAes(){
 }
 function updateAesUI(){const dec=document.querySelector('#aesMode').value==='decrypt';document.querySelector('#aesInputLabel').textContent=dec?'TEMPEL PAKET JSON TERENKRIPSI':'PESAN YANG AKAN DIENKRIPSI';document.querySelector('#aesInput').placeholder=dec?'Tempel seluruh isi paket JSON…':'Tulis pesan rahasia…';document.querySelector('#aesProcess').textContent=dec?'Dekripsi sekarang':'Enkripsi sekarang';}
 document.querySelector('#aesMode').addEventListener('change',updateAesUI);updateAesUI();
+
+document.querySelector('#aesPackageFile').addEventListener('change',async event=>{
+ const file=event.target.files?.[0];if(!file)return;
+ const status=document.querySelector('#aesStatus');
+ try{
+  if(file.size>2*1024*1024)throw Error('Ukuran paket maksimal 2 MB.');
+  if(!file.name.toLowerCase().endsWith('.json'))throw Error('Pilih file berekstensi .json.');
+  status.textContent='Membaca paket JSON…';
+  const raw=await file.text(),pkg=JSON.parse(raw);
+  if(pkg.app!=='AI Motion Analyzer - Secret Messages'||pkg.version!==1||pkg.format!=='aes-256-gcm'||pkg.kdf!=='PBKDF2-SHA-256'||pkg.iterations!==310000||typeof pkg.salt!=='string'||typeof pkg.iv!=='string'||typeof pkg.ciphertext!=='string')throw Error('File bukan paket AES-256 yang dikenali atau strukturnya tidak lengkap.');
+  document.querySelector('#aesInput').value=raw;
+  document.querySelector('#aesMode').value='decrypt';updateAesUI();
+  document.querySelector('#aesFileName').textContent=file.name;
+  status.textContent='Paket berhasil dimuat. Masukkan passphrase lalu tekan Dekripsi sekarang.';
+ }catch(error){status.textContent='File tidak dapat dimuat: '+error.message;}
+ event.target.value='';
+});
 document.querySelector('#aesProcess').addEventListener('click',runAes);
 document.querySelector('#aesClear').addEventListener('click',()=>{['aesPassword','aesInput','aesOutput'].forEach(id=>document.querySelector('#'+id).value='');document.querySelector('#aesStatus').textContent='Kolom dibersihkan.';['aesCopy','aesDownload','aesUse'].forEach(id=>document.querySelector('#'+id).disabled=true);});
 document.querySelector('#aesCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.querySelector('#aesOutput').value);document.querySelector('#aesStatus').textContent='Hasil disalin.';}catch{document.querySelector('#aesStatus').textContent='Salin manual: pilih teks hasil.';}});
