@@ -3,8 +3,9 @@ import { FilesetResolver, PoseLandmarker, ObjectDetector } from '@mediapipe/task
 
 const app = document.querySelector('#app');
 app.innerHTML = `
-<div class="shell">
-  <header><div class="brand"><div class="logo">M</div><div><h1>AI Motion Analyzer</h1><div class="sub">Human movement tracking · Browser prototype</div></div></div><div class="header-tools"><button class="btn secret-nav" id="secretMenuBtn" type="button">✦ SECRET MESSAGES</button><div class="pill">LOCAL VIDEO PROCESSING</div></div></header>
+<div class="shell" data-active-view="motion">
+  <header><div class="brand"><div class="logo">M</div><div><h1>AI Motion Analyzer</h1><div class="sub">Human movement tracking · Browser prototype</div></div></div><div class="header-tools"><div class="pill">LOCAL VIDEO PROCESSING</div></div></header>
+  <nav class="app-switcher" aria-label="Pilih aplikasi"><button class="app-switch active" id="motionMenuBtn" type="button" aria-current="page"><span>◉</span><b>AI MOTION</b><small>Analisis video</small></button><button class="app-switch" id="secretMenuBtn" type="button"><span>✦</span><b>SECRET MESSAGES</b><small>Kode dan pesan</small></button></nav>
   <div class="layout">
 
     <section class="activity-panel secret-panel" id="secretMessages">
@@ -95,7 +96,17 @@ async function processSecretMessage(){
  }catch(error){output.value='';['secretCopy','secretDownload','secretUseOutput'].forEach(id=>document.querySelector('#'+id).disabled=true);status.textContent='Tidak dapat memproses: '+error.message;setSecretProgress(100,'Proses gagal');}
  finally{button.disabled=false;}
 }
-document.querySelector('#secretMenuBtn').addEventListener('click',()=>document.querySelector('#secretMessages').scrollIntoView({behavior:'smooth',block:'start'}));
+const appShell=document.querySelector('.shell');
+function switchAppView(view){
+ appShell.dataset.activeView=view;
+ const motionButton=document.querySelector('#motionMenuBtn'),secretButton=document.querySelector('#secretMenuBtn');
+ motionButton.classList.toggle('active',view==='motion');secretButton.classList.toggle('active',view==='secret');
+ if(view==='motion'){motionButton.setAttribute('aria-current','page');secretButton.removeAttribute('aria-current');}
+ else{secretButton.setAttribute('aria-current','page');motionButton.removeAttribute('aria-current');}
+ window.scrollTo({top:0,behavior:'smooth'});
+}
+document.querySelector('#motionMenuBtn').addEventListener('click',()=>switchAppView('motion'));
+document.querySelector('#secretMenuBtn').addEventListener('click',()=>switchAppView('secret'));
 document.querySelector('#secretConvert').addEventListener('click',processSecretMessage);
 function updateSecretModeUI(){
  const decoding=document.querySelector('#secretMode').value==='decode';
