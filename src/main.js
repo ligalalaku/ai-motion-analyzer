@@ -53,9 +53,9 @@ app.innerHTML = `
 
 
 function secretUtf8ToBinary(value){return [...new TextEncoder().encode(value)].map(byte=>byte.toString(2).padStart(8,'0')).join(' ');}
-function secretBinaryToUtf8(value){const clean=value.trim();if(!clean)return '';const groups=clean.split(/[\\s,]+/).filter(Boolean);if(groups.some(group=>!/^[01]{8}$/.test(group)))throw new Error('Kode biner harus berupa kelompok 8 bit, misalnya 01001000 01101001.');return new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(groups.map(group=>parseInt(group,2))));}
+function secretBinaryToUtf8(value){const clean=value.trim();if(!clean)return '';const groups=clean.split(/[\s,]+/).filter(Boolean);if(groups.some(group=>!/^[01]{8}$/.test(group)))throw new Error('Kode biner harus berupa kelompok 8 bit, misalnya 01001000 01101001.');return new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(groups.map(group=>parseInt(group,2))));}
 function secretToBase64(value){const bytes=new TextEncoder().encode(value);let binary='';bytes.forEach(byte=>binary+=String.fromCharCode(byte));return btoa(binary);}
-function secretFromBase64(value){const binary=atob(value.replace(/\\s+/g,''));return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(binary,char=>char.charCodeAt(0)));}
+function secretFromBase64(value){const binary=atob(value.replace(/\s+/g,''));return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(binary,char=>char.charCodeAt(0)));}
 function secretRot13(value){return value.replace(/[a-zA-Z]/g,char=>String.fromCharCode((char<='Z'?65:97)+((char.charCodeAt(0)-(char<='Z'?65:97)+13)%26)));}
 function processSecretMessage(){
  const input=document.querySelector('#secretInput').value,format=document.querySelector('#secretFormat').value,mode=document.querySelector('#secretMode').value,output=document.querySelector('#secretOutput'),status=document.querySelector('#secretStatus');
