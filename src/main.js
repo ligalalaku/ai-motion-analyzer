@@ -66,14 +66,12 @@ app.innerHTML = `
     <section class="photo-marking-panel" id="photoMarking">
 <div class="photo-heading"><div><span class="photo-kicker">PHOTO MARKING STUDIO</span><h2>PHOTO MARKING</h2><p>Tambahkan tanggal, waktu, lokasi, dan nama pada foto.</p></div><span class="photo-status">LOCAL EDIT</span></div>
 <div class="photo-upload"><label class="btn primary" for="markPhotoFile">Pilih dari galeri</label><input id="markPhotoFile" type="file" accept="image/*"><button class="btn" id="markOpenCamera" type="button">Buka kamera</button><span id="markPhotoName">Belum ada foto dipilih</span></div>
-<div class="mark-camera" id="markCameraPanel" hidden><video id="markCameraVideo" autoplay playsinline muted></video><div class="photo-actions"><button class="btn primary" id="markCapture" type="button">Ambil foto</button><button class="btn" id="markCloseCamera" type="button">Tutup kamera</button></div></div>
+<div class="mark-camera" id="markCameraPanel" hidden><div class="mark-camera-stage"><video id="markCameraVideo" autoplay playsinline muted></video><img id="markCameraFrame" alt="Bingkai Photo Marking 9:16"></div><div class="photo-actions"><button class="btn primary" id="markCapture" type="button">Ambil foto</button><button class="btn" id="markCloseCamera" type="button">Tutup kamera</button></div></div>
 <div class="photo-preview-wrap"><canvas id="markPhotoCanvas"></canvas><div id="markPhotoEmpty">▧<b>Pratinjau foto</b><span>Pilih foto dari galeri untuk memulai.</span></div></div>
 <div class="photo-controls">
 <label>Nama petugas<input id="markName" maxlength="50" placeholder="Nama petugas"></label>
 <label>Lokasi / tempat<input id="markPlace" maxlength="80" placeholder="Nama tempat atau alamat"></label>
-<label>Format foto<select id="markAspect"><option value="original">Ikuti ukuran asli</option><option value="portrait">Potret · 3:4</option><option value="landscape">Landscape · 4:3</option><option value="story">Vertikal · 9:16</option><option value="wide">Lebar · 16:9</option></select></label>
-<label>Desain bingkai<select id="markFrame"><option value="official">Dokumentasi resmi</option><option value="minimal">Minimal elegan</option><option value="navy">Navy profesional</option></select></label>
-<label>Penyesuaian foto<select id="markFit"><option value="contain">Tampilkan seluruh foto</option><option value="cover">Penuhi bingkai (potong tepi)</option></select></label>
+<label>Format kamera<input value="Potret · 9:16" readonly></label><label>Bingkai aktif<input value="Bingkai resmi bingkai-a1.webp" readonly></label>
 <label>Tanggal & waktu<input id="markDate" type="datetime-local"></label>
 <label>Koordinat GPS<input id="markCoords" placeholder="Belum tersedia" readonly></label>
 <div class="photo-actions"><button class="btn" id="markGps">Ambil lokasi GPS</button><button class="btn" id="markNow">Gunakan waktu sekarang</button></div>
@@ -267,76 +265,55 @@ document.querySelectorAll('.secret-tool-tab').forEach(button=>button.addEventLis
 selectSecretTool('encoding');
 
 
-/* Photo Marking */
-let markingImage=null,markingUrl=null;
+/* Photo Marking — fixed portrait 9:16 using uploaded frame asset */
+let markingImage=null,markingUrl=null,markCameraStream=null,markFrameReady=false;
 const markCanvas=document.querySelector('#markPhotoCanvas'),markCtx=markCanvas.getContext('2d');
-let markCameraStream=null;
-const markCameraPanel=document.querySelector('#markCameraPanel'),markCameraVideo=document.querySelector('#markCameraVideo');
+const markCameraPanel=document.querySelector('#markCameraPanel'),markCameraVideo=document.querySelector('#markCameraVideo'),markCameraFrame=document.querySelector('#markCameraFrame');
+const markFrameImage=new Image(),markFrameCanvas=document.createElement('canvas'),markFrameCtx=markFrameCanvas.getContext('2d');
+const MARK_FRAME_URL=import.meta.env.BASE_URL+'bingkai-a1.webp';
+markFrameImage.onload=()=>{markFrameCanvas.width=markFrameImage.naturalWidth;markFrameCanvas.height=markFrameImage.naturalHeight;markFrameCtx.drawImage(markFrameImage,0,0);const fw=markFrameCanvas.width,fh=markFrameCanvas.height;markFrameCtx.clearRect(Math.round(fw*.044),Math.round(fh*.095),Math.round(fw*.912),Math.round(fh*.712));markFrameReady=true;markCameraFrame.src=markFrameCanvas.toDataURL('image/png');if(markingImage)drawMarkedPhoto();};
+markFrameImage.onerror=()=>document.querySelector('#markStatus').textContent='Bingkai bingkai-a1.webp tidak dapat dimuat. Periksa file di repository.';
+markFrameImage.src=MARK_FRAME_URL;
 function closeMarkCamera(){if(markCameraStream){markCameraStream.getTracks().forEach(track=>track.stop());markCameraStream=null;}markCameraVideo.srcObject=null;markCameraPanel.hidden=true;}
+function markLocalDate(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
+function drawCover(ctx,img,x,y,w,h){const sw=img.videoWidth||img.naturalWidth||img.width,sh=img.videoHeight||img.naturalHeight||img.height,sr=sw/sh,dr=w/h;let sx=0,sy=0,sw2=sw,sh2=sh;if(sr>dr){sw2=sh*dr;sx=(sw-sw2)/2;}else{sh2=sw/dr;sy=(sh-sh2)/2;}ctx.drawImage(img,sx,sy,sw2,sh2,x,y,w,h);}
+function drawMarkedPhoto(){
+ if(!markingImage||!markFrameReady)return;
+ const fw=markFrameCanvas.width,fh=markFrameCanvas.height;markCanvas.width=fw;markCanvas.height=fh;markCtx.clearRect(0,0,fw,fh);
+ const px=Math.round(fw*.044),py=Math.round(fh*.095),pw=Math.round(fw*.912),ph=Math.round(fh*.712);
+ drawCover(markCtx,markingImage,px,py,pw,ph);markCtx.drawImage(markFrameCanvas,0,0);
+ const date=new Date(document.querySelector('#markDate').value||Date.now()),name=document.querySelector('#markName').value.trim(),place=document.querySelector('#markPlace').value.trim(),coords=document.querySelector('#markCoords').value.trim();
+ const dateText=new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'}).format(date),timeText=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',hour12:false}).format(date);
+ const textStyle='#f7fbff',font=Math.round(fw*.021);markCtx.fillStyle=textStyle;markCtx.textBaseline='middle';markCtx.font='600 '+font+'px Arial';
+ const write=(txt,x,y,max)=>{if(txt)markCtx.fillText(txt,x,y,max);};
+ write(dateText,Math.round(fw*.125),Math.round(fh*.871),Math.round(fw*.19));
+ write(timeText,Math.round(fw*.437),Math.round(fh*.871),Math.round(fw*.16));
+ write(name,Math.round(fw*.72),Math.round(fh*.871),Math.round(fw*.23));
+ write(place,Math.round(fw*.12),Math.round(fh*.956),Math.round(fw*.37));
+ write(coords,Math.round(fw*.65),Math.round(fh*.956),Math.round(fw*.30));
+ document.querySelector('#markPhotoEmpty').hidden=true;document.querySelector('#markDownload').disabled=false;
+}
 document.querySelector('#markOpenCamera').addEventListener('click',async()=>{
+ if(!markFrameReady){document.querySelector('#markStatus').textContent='Bingkai sedang dimuat. Coba lagi sebentar.';return;}
  if(!navigator.mediaDevices?.getUserMedia){document.querySelector('#markStatus').textContent='Kamera tidak didukung browser ini. Gunakan Pilih dari galeri.';return;}
- try{closeMarkCamera();markCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});markCameraVideo.srcObject=markCameraStream;markCameraPanel.hidden=false;await markCameraVideo.play();document.querySelector('#markStatus').textContent='Kamera aktif. Tekan Ambil foto untuk memotret.';}
+ try{closeMarkCamera();markCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},aspectRatio:{ideal:9/16},width:{ideal:1080},height:{ideal:1920}}});markCameraVideo.srcObject=markCameraStream;markCameraPanel.hidden=false;await markCameraVideo.play();document.querySelector('#markStatus').textContent='Kamera potret 9:16 aktif dengan bingkai Photo Marking.';}
  catch(error){closeMarkCamera();document.querySelector('#markStatus').textContent='Kamera tidak dapat dibuka: '+(error.name==='NotAllowedError'?'izin kamera ditolak. Izinkan akses kamera pada browser.':error.message);}
 });
 document.querySelector('#markCloseCamera').addEventListener('click',closeMarkCamera);
 document.querySelector('#markCapture').addEventListener('click',()=>{
  if(!markCameraVideo.videoWidth){document.querySelector('#markStatus').textContent='Kamera belum siap. Coba beberapa saat lagi.';return;}
- const shot=document.createElement('canvas');shot.width=markCameraVideo.videoWidth;shot.height=markCameraVideo.videoHeight;shot.getContext('2d').drawImage(markCameraVideo,0,0,shot.width,shot.height);
- shot.toBlob(blob=>{if(!blob){document.querySelector('#markStatus').textContent='Gagal mengambil foto dari kamera.';return;}
- if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(blob);const img=new Image();
- img.onload=()=>{markingImage=img;document.querySelector('#markPhotoName').textContent='Foto kamera baru';document.querySelector('#markDate').value=markLocalDate(new Date());document.querySelector('#markCoords').value='';drawMarkedPhoto();document.querySelector('#markStatus').textContent='Foto berhasil diambil. Waktu diambil dari perangkat; tekan Ambil lokasi GPS jika ingin menambahkan koordinat.';closeMarkCamera();};
- img.onerror=()=>document.querySelector('#markStatus').textContent='Foto hasil kamera gagal dimuat.';img.src=markingUrl;
- },'image/jpeg',.95);
+ const shot=document.createElement('canvas');shot.width=markFrameCanvas.width;shot.height=markFrameCanvas.height;const sc=shot.getContext('2d');const px=Math.round(shot.width*.044),py=Math.round(shot.height*.095),pw=Math.round(shot.width*.912),ph=Math.round(shot.height*.712);drawCover(sc,markCameraVideo,px,py,pw,ph);
+ shot.toBlob(blob=>{if(!blob){document.querySelector('#markStatus').textContent='Gagal mengambil foto dari kamera.';return;}if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(blob);const img=new Image();img.onload=()=>{markingImage=img;document.querySelector('#markPhotoName').textContent='Foto kamera baru';document.querySelector('#markDate').value=markLocalDate(new Date());document.querySelector('#markCoords').value='';drawMarkedPhoto();document.querySelector('#markStatus').textContent='Foto berhasil diambil. Bingkai 9:16 diterapkan. Isi lokasi dan petugas sebelum mengunduh.';closeMarkCamera();};img.onerror=()=>document.querySelector('#markStatus').textContent='Foto hasil kamera gagal dimuat.';img.src=markingUrl;},'image/jpeg',.95);
 });
-function markLocalDate(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
-function drawMarkedPhoto(){
- if(!markingImage)return;
- const sourceW=markingImage.naturalWidth,sourceH=markingImage.naturalHeight,aspect=document.querySelector('#markAspect').value;
- let ratio=sourceW/sourceH;
- if(aspect==='portrait')ratio=3/4;else if(aspect==='landscape')ratio=4/3;else if(aspect==='story')ratio=9/16;else if(aspect==='wide')ratio=16/9;
- const base=1200,canvasW=Math.round(ratio>=1?base:base*ratio),canvasH=Math.round(ratio>=1?base/ratio:base);
- const scale=Math.min(1,2400/Math.max(canvasW,canvasH));markCanvas.width=Math.round(canvasW*scale);markCanvas.height=Math.round(canvasH*scale);
- const ctx=markCtx,w=markCanvas.width,h=markCanvas.height;ctx.clearRect(0,0,w,h);
- const frame=document.querySelector('#markFrame').value,blue=frame!=='minimal',dark=frame==='navy';
- const bg=dark?'#101f35':blue?'#eaf0f8':'#f4f1ea';ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
- const pad=Math.round(Math.min(w,h)*.045),headerH=Math.round(h*.075),footerH=Math.round(h*.205),photoX=pad,photoY=headerH+pad,photoW=w-pad*2,photoH=h-headerH-footerH-pad*2;
- ctx.fillStyle=dark?'#dbe8f7':blue?'#142c49':'#252525';ctx.font='700 '+Math.round(w*.035)+'px Arial';ctx.fillText('PHOTO DOCUMENTATION',pad,Math.round(headerH*.63));
- ctx.fillStyle=dark?'#7fd8f4':blue?'#b18a36':'#777';ctx.font='500 '+Math.round(w*.016)+'px Arial';ctx.fillText('VERIFIED PHOTO RECORD',pad,Math.round(headerH*.88));
- ctx.fillStyle='#101820';ctx.fillRect(photoX,photoY,photoW,photoH);
- const fit=document.querySelector('#markFit').value,sourceRatio=sourceW/sourceH,boxRatio=photoW/photoH;
- let dw,dh,dx,dy;
- if(fit==='cover'){if(sourceRatio>boxRatio){dh=photoH;dw=dh*sourceRatio;dx=photoX+(photoW-dw)/2;dy=photoY;}else{dw=photoW;dh=dw/sourceRatio;dx=photoX;dy=photoY+(photoH-dh)/2;}}
- else{const factor=Math.min(photoW/sourceW,photoH/sourceH);dw=sourceW*factor;dh=sourceH*factor;dx=photoX+(photoW-dw)/2;dy=photoY+(photoH-dh)/2;}
- ctx.save();ctx.beginPath();ctx.rect(photoX,photoY,photoW,photoH);ctx.clip();ctx.drawImage(markingImage,dx,dy,dw,dh);ctx.restore();
- const name=document.querySelector('#markName').value.trim()||'—',place=document.querySelector('#markPlace').value.trim()||'—',coords=document.querySelector('#markCoords').value.trim(),date=new Date(document.querySelector('#markDate').value||Date.now());
- const day=new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'long',year:'numeric'}).format(date),time=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(date);
- const footY=h-footerH,accent=dark?'#e0b75b':blue?'#c49a45':'#444';ctx.fillStyle=dark?'#101f35':blue?'#142c49':'#fff';ctx.fillRect(0,footY,w,footerH);
- ctx.fillStyle=accent;ctx.fillRect(pad,footY+Math.round(footerH*.13),Math.round(w*.012),Math.round(footerH*.72));
- const tx=pad+Math.round(w*.04),col2=Math.round(w*.52),row1=footY+Math.round(footerH*.32),row2=footY+Math.round(footerH*.70);
- const light=dark||blue;ctx.fillStyle=light?'#fff':'#252525';ctx.font='700 '+Math.round(w*.018)+'px Arial';
- ctx.fillText('TANGGAL',tx,row1);ctx.fillText('JAM',col2,row1);ctx.fillText('LOKASI',tx,row2);ctx.fillText('PETUGAS',col2,row2);
- ctx.font='500 '+Math.round(w*.022)+'px Arial';ctx.fillText(day,tx,row1+Math.round(w*.032),col2-tx-Math.round(w*.025));ctx.fillText(time,col2,row1+Math.round(w*.032),w-col2-pad);
- ctx.fillText(place,tx,row2+Math.round(w*.032),col2-tx-Math.round(w*.025));ctx.fillText(name,col2,row2+Math.round(w*.032),w-col2-pad);
- if(coords){ctx.font='500 '+Math.round(w*.014)+'px Arial';ctx.fillStyle=light?'#b9c9d8':'#666';ctx.fillText('GPS  '+coords,tx,h-Math.round(footerH*.045),w-tx-pad);}
- document.querySelector('#markPhotoEmpty').hidden=true;document.querySelector('#markDownload').disabled=false;
-}
 document.querySelector('#markPhotoFile').addEventListener('change',async e=>{
- const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){document.querySelector('#markStatus').textContent='Pilih gambar yang valid.';return;}
- if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(file);const img=new Image();
- img.onload=async()=>{markingImage=img;document.querySelector('#markPhotoName').textContent=file.name;let gps=null,exif=null;
- try{gps=await exifr.gps(file);exif=await exifr.parse(file,['DateTimeOriginal','CreateDate']);}catch{}
- const dt=exif?.DateTimeOriginal||exif?.CreateDate;document.querySelector('#markDate').value=dt instanceof Date?markLocalDate(dt):markLocalDate(new Date());
- document.querySelector('#markCoords').value=gps?.latitude!=null&&gps?.longitude!=null?gps.latitude.toFixed(6)+', '+gps.longitude.toFixed(6):'';
- drawMarkedPhoto();document.querySelector('#markStatus').textContent=(gps?'GPS EXIF ditemukan. ':'GPS EXIF tidak ditemukan. ')+(dt?'Waktu EXIF ditemukan.':'Waktu saat ini digunakan.');
- };img.onerror=()=>document.querySelector('#markStatus').textContent='Foto tidak dapat dibuka.';img.src=markingUrl;e.target.value='';
+ const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){document.querySelector('#markStatus').textContent='Pilih gambar yang valid.';return;}if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(file);const img=new Image();
+ img.onload=async()=>{markingImage=img;document.querySelector('#markPhotoName').textContent=file.name;let gps=null,exif=null;try{gps=await exifr.gps(file);exif=await exifr.parse(file,['DateTimeOriginal','CreateDate']);}catch{}const dt=exif?.DateTimeOriginal||exif?.CreateDate;document.querySelector('#markDate').value=dt instanceof Date?markLocalDate(dt):markLocalDate(new Date());document.querySelector('#markCoords').value=gps?.latitude!=null&&gps?.longitude!=null?gps.latitude.toFixed(6)+', '+gps.longitude.toFixed(6):'';drawMarkedPhoto();document.querySelector('#markStatus').textContent=(gps?'GPS EXIF ditemukan. ':'GPS EXIF tidak ditemukan. ')+(dt?'Waktu EXIF ditemukan.':'Waktu saat ini digunakan.')+' Bingkai potret 9:16 diterapkan.';};img.onerror=()=>document.querySelector('#markStatus').textContent='Foto tidak dapat dibuka.';img.src=markingUrl;e.target.value='';
 });
 ['markName','markPlace','markDate','markCoords'].forEach(id=>document.querySelector('#'+id).addEventListener('input',drawMarkedPhoto));
-['markAspect','markFrame','markFit'].forEach(id=>document.querySelector('#'+id).addEventListener('change',drawMarkedPhoto));
 document.querySelector('#markGps').addEventListener('click',()=>{const status=document.querySelector('#markStatus');if(!navigator.geolocation){status.textContent='GPS tidak didukung browser.';return;}status.textContent='Meminta izin lokasi…';navigator.geolocation.getCurrentPosition(p=>{document.querySelector('#markCoords').value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);drawMarkedPhoto();status.textContent='Lokasi perangkat berhasil diambil. Ini lokasi saat tombol ditekan.';},e=>status.textContent='Lokasi tidak tersedia: '+e.message,{enableHighAccuracy:true,timeout:12000,maximumAge:0});});
 document.querySelector('#markNow').addEventListener('click',()=>{document.querySelector('#markDate').value=markLocalDate(new Date());drawMarkedPhoto();});
-document.querySelector('#markDownload').addEventListener('click',()=>{if(!markingImage)return;markCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-marking-'+Date.now()+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/jpeg',.94);});
+document.querySelector('#markDownload').addEventListener('click',()=>{if(!markingImage)return;markCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-marking-portrait-'+Date.now()+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/jpeg',.94);});
 document.querySelector('#markReset').addEventListener('click',()=>{closeMarkCamera();markingImage=null;if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=null;markCanvas.width=markCanvas.height=0;document.querySelector('#markPhotoFile').value='';document.querySelector('#markPhotoName').textContent='Belum ada foto dipilih';document.querySelector('#markPhotoEmpty').hidden=false;document.querySelector('#markDownload').disabled=true;document.querySelector('#markStatus').textContent='Pratinjau dibersihkan.';});
-
 const video = document.querySelector('#video');
 const stage = document.querySelector('#stage');
 const canvas = document.querySelector('#overlay');
