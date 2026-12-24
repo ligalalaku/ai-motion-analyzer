@@ -65,7 +65,19 @@ app.innerHTML = `
 
     </section>
     <section class="photo-marking-panel" id="photoMarking">
-<div class="photo-heading"><div><span class="photo-kicker">PHOTO MARKING STUDIO</span><h2>PHOTO MARKING</h2><p>Tambahkan tanggal, waktu, lokasi, dan nama pada foto.</p></div><span class="photo-status">LOCAL EDIT</span></div>
+<div class="photo-heading"><div><span class="photo-kicker">PHOTO MARKING STUDIO</span><h2>PHOTO MARKING</h2><p>Lengkapi laporan kegiatan sebelum membuka kamera.</p></div><span class="photo-status">LOCAL EDIT</span></div>
+<div class="pm-report-setup">
+ <div class="pm-form-title">DATA LAPORAN KEGIATAN</div>
+ <label>Nama petugas
+  <div class="pm-staff-row"><select id="markStaffSelect"><option value="">Pilih petugas tersimpan</option></select><button class="btn" id="markSaveStaff" type="button">Simpan nama</button></div>
+  <input id="markName" maxlength="50" placeholder="Ketik nama petugas">
+ </label>
+ <label>Kegiatan<select id="markActivity"><option value="WBP Tamping Kebersihan">WBP Tamping Kebersihan</option><option value="WBP Tamping Bimker">WBP Tamping Bimker</option></select></label>
+ <label>Jumlah orang<div class="pm-count-row"><button class="btn" id="markCountMinus" type="button">−</button><input id="markCount" type="number" min="1" max="999" value="1" inputmode="numeric"><button class="btn" id="markCountPlus" type="button">+</button><span>orang</span></div></label>
+ <label>Status kegiatan<div class="pm-status-row"><button class="btn primary" id="markStatusOut" type="button" aria-pressed="true">Keluar</button><button class="btn" id="markStatusIn" type="button" aria-pressed="false">Kembali / Masuk</button></div></label>
+ <div class="pm-report-preview"><b>LAPORAN OTOMATIS</b><p id="markReportText" aria-live="polite">Izin melaporkan pak, 1 orang WBP Tamping Kebersihan telah keluar dari dalam lapas.</p><button class="btn" id="markCopyReport" type="button">Salin laporan</button></div>
+ <button class="btn primary pm-open-camera" id="markSaveOpenCamera" type="button">Simpan & Buka Kamera</button>
+</div>
 <div class="photo-upload"><label class="btn primary" for="markPhotoFile">Pilih dari galeri</label><input id="markPhotoFile" type="file" accept="image/*"><button class="btn" id="markOpenCamera" type="button">Buka kamera</button><span id="markPhotoName">Belum ada foto dipilih</span></div>
 <div class="mark-camera" id="markCameraPanel" hidden><div class="mark-camera-top"><span>PHOTO MARKING · KAMERA POTRET 9:16</span><button class="mark-camera-exit" id="markCloseCamera" type="button" aria-label="Tutup kamera">✕</button></div><div class="mark-camera-stage"><video id="markCameraVideo" autoplay playsinline muted></video><img id="markCameraFrame" alt="Bingkai Photo Marking 9:16"><div class="mark-live-meta" id="markLiveMeta"><span id="markLiveDate"></span><span id="markLiveTime"></span><span id="markLiveOfficer"></span><span id="markLivePlace">Mencari lokasi…</span><span id="markLiveCoords">Menunggu GPS…</span></div></div><div class="mark-camera-bottom"><span class="mark-camera-hint">Pastikan objek berada di dalam bingkai</span><button class="mark-shutter" id="markCapture" type="button" aria-label="Ambil foto"><span></span></button><span class="mark-camera-mode">9:16 · HD</span></div></div>
 <div class="photo-preview-wrap"><canvas id="markPhotoCanvas"></canvas><div id="markPhotoEmpty">▧<b>Pratinjau foto</b><span>Pilih foto dari galeri untuk memulai.</span></div></div>
