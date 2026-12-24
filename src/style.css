@@ -414,3 +414,22 @@ body.mark-camera-open .shell{filter:none}
 #markLiveOfficer{left:70%;top:86.4%;width:23%}
 #markLivePlace{left:11%;top:95.1%;width:39%}
 #markLiveCoords{left:65%;top:95.1%;width:30%;font-size:clamp(6px,1.35vw,10px)}
+
+/* Pre-camera activity report form */
+.pm-report-setup{display:grid;gap:12px;margin:14px 0 18px;padding:14px;border:1px solid #395978;border-radius:15px;background:linear-gradient(145deg,#10243a,#081421)}
+.pm-form-title{color:#e7c46b;font-size:11px;font-weight:800;letter-spacing:1.5px}
+.pm-report-setup label{display:grid;gap:6px;color:#cbd8e7;font-size:12px;font-weight:650}
+.pm-report-setup input,.pm-report-setup select{width:100%;min-width:0;min-height:42px;padding:9px 11px;border:1px solid #45617b;border-radius:9px;background:#071522;color:#f3f7fc;font:inherit}
+.pm-staff-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+.pm-staff-row .btn{white-space:nowrap}
+.pm-count-row{display:flex;align-items:center;gap:8px}
+.pm-count-row input{max-width:110px;text-align:center;font-size:18px;font-weight:800}
+.pm-count-row .btn{min-width:42px;min-height:42px;font-size:20px}
+.pm-count-row span{color:#9eb1c7}
+.pm-status-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pm-status-row .btn{min-height:46px}
+.pm-report-preview{padding:12px;border:1px solid #9a7938;border-radius:12px;background:#091725}
+.pm-report-preview>b{color:#e9c86e;font-size:11px;letter-spacing:1px}
+.pm-report-preview p{margin:8px 0 10px;color:#f5f7fb;font-size:14px;line-height:1.55}
+.pm-open-camera{width:100%;min-height:52px;font-weight:800}
+@media(max-width:420px){.pm-report-setup{padding:10px}.pm-staff-row{grid-template-columns:1fr}.pm-staff-row .btn{width:100%}}
