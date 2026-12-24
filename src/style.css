@@ -28,3 +28,24 @@ video{display:block;width:100%;height:100%;max-height:70vh;object-fit:contain;ba
 .timeline-row{display:flex;justify-content:space-between;gap:12px;padding:9px 11px;border-left:3px solid #d5a94e;background:#142033;border-radius:5px;font-size:12px}
 .timeline-row span{color:#9aacc3;white-space:nowrap}
 .activity-hint{color:#9aacc3;font-size:11px;line-height:1.5;margin:12px 0 0}
+
+.report-panel{margin-top:20px;padding:16px;border:1px solid #34445b;border-radius:16px;background:linear-gradient(145deg,#17263b,#0c1727)}
+.report-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px}
+.report-heading h2{font:700 17px Manrope;margin:4px 0 0}
+.report-kicker{font-size:10px;letter-spacing:1.5px;color:#e7bd65;font-weight:700}
+.report-conclusion{padding:15px;border-radius:13px;background:#101e30;border:1px solid #3c5068}
+.report-conclusion>span{font-size:11px;color:#9aacc3}
+.report-conclusion h3{font:800 21px Manrope;color:#f0c979;margin:7px 0}
+.report-conclusion p{font-size:13px;line-height:1.6;color:#d4deeb;margin:0}
+.report-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.report-stats>div{padding:12px;border-radius:11px;background:#0b1625;border:1px solid #263950;min-width:0}
+.report-stats small{display:block;color:#91a2b9;font-size:10px;margin-bottom:6px}
+.report-stats b{font-size:13px;color:#f1f4fa;overflow-wrap:anywhere}
+.report-subtitle{font:700 14px Manrope;margin:17px 0 9px}
+.report-sequence{display:grid;gap:7px}
+.report-event{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 11px;border-left:3px solid #d5a94e;background:#101e30;border-radius:7px;font-size:12px}
+.report-event b{font-weight:600}.report-event span{color:#9aacc3;white-space:nowrap;font-variant-numeric:tabular-nums}
+.report-caution{margin-top:13px;padding:12px;border-radius:10px;background:#2a2418;border:1px solid #594b2d;color:#e2d0a6}
+.report-caution b{font-size:12px}.report-caution p,.report-empty{font-size:11px;line-height:1.55;margin:6px 0 0}
+.report-empty{color:#9aacc3}
+@media(max-width:520px){.report-heading{align-items:flex-start;flex-direction:column}.report-event{align-items:flex-start;flex-direction:column;gap:4px}}
