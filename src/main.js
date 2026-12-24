@@ -294,10 +294,20 @@ function drawMarkedPhoto(){
  document.querySelector('#markPhotoEmpty').hidden=true;document.querySelector('#markDownload').disabled=false;
 }
 document.querySelector('#markOpenCamera').addEventListener('click',async()=>{
- if(!markFrameReady){document.querySelector('#markStatus').textContent='Bingkai sedang dimuat. Coba lagi sebentar.';return;}
- if(!navigator.mediaDevices?.getUserMedia){document.querySelector('#markStatus').textContent='Kamera tidak didukung browser ini. Gunakan Pilih dari galeri.';return;}
- try{closeMarkCamera();markCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},aspectRatio:{ideal:9/16},width:{ideal:1080},height:{ideal:1920}}});markCameraVideo.srcObject=markCameraStream;markCameraPanel.hidden=false;await markCameraVideo.play();document.querySelector('#markStatus').textContent='Kamera potret 9:16 aktif dengan bingkai Photo Marking.';}
- catch(error){closeMarkCamera();document.querySelector('#markStatus').textContent='Kamera tidak dapat dibuka: '+(error.name==='NotAllowedError'?'izin kamera ditolak. Izinkan akses kamera pada browser.':error.message);}
+ const status=document.querySelector('#markStatus');
+ if(!window.isSecureContext){status.textContent='Kamera memerlukan koneksi HTTPS. Buka situs GitHub Pages melalui https://.';return;}
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){status.textContent='Browser tidak menyediakan akses kamera. Buka situs ini di Chrome dan izinkan kamera.';return;}
+ try{
+  closeMarkCamera();status.textContent='Meminta izin kamera…';
+  markCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:'environment'}});
+  markCameraVideo.srcObject=markCameraStream;markCameraPanel.hidden=false;
+  await markCameraVideo.play();
+  status.textContent=markFrameReady?'Kamera aktif dengan bingkai potret 9:16.':'Kamera aktif. Bingkai sedang dimuat; foto tetap dapat diambil.';
+ }catch(error){
+  closeMarkCamera();
+  const reasons={NotAllowedError:'Izin kamera ditolak. Buka pengaturan situs di Chrome lalu izinkan Kamera.',NotFoundError:'Kamera tidak ditemukan pada perangkat.',NotReadableError:'Kamera sedang digunakan aplikasi lain. Tutup aplikasi kamera lain lalu coba lagi.',OverconstrainedError:'Pengaturan kamera tidak didukung perangkat. Coba lagi dengan kamera standar.',SecurityError:'Akses kamera diblokir oleh pengaturan keamanan browser.'};
+  status.textContent='Kamera tidak dapat dibuka: '+(reasons[error.name]||error.message||'Terjadi kesalahan kamera.');
+ }
 });
 document.querySelector('#markCloseCamera').addEventListener('click',closeMarkCamera);
 document.querySelector('#markCapture').addEventListener('click',()=>{
