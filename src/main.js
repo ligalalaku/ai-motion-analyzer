@@ -294,7 +294,7 @@ function markReverseLookup(lat,lon){
  }).catch(()=>{markLivePlace='Nama lokasi belum tersedia';updateMarkLiveOverlay();});
 }
 function startMarkLiveLocation(){
- markLivePlace='Mencari lokasi…';markLiveCoords='Menunggu GPS…';markLastReverse=0;updateMarkLiveOverlay();
+ markLivePlace='Mencari lokasi…';markLiveCoords='Menunggu GPS…';markLastGeo=null;markLastReverse=0;updateMarkLiveOverlay();
  if(!navigator.geolocation){markLivePlace='GPS tidak didukung';updateMarkLiveOverlay();return;}
  markGpsWatch=navigator.geolocation.watchPosition(p=>{
   const lat=p.coords.latitude,lon=p.coords.longitude;
