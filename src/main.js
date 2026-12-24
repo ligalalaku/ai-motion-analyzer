@@ -13,7 +13,7 @@ app.innerHTML = `
         <video id="video" playsinline controls hidden></video><canvas id="overlay"></canvas>
       </div>
       <div class="actions"><label class="btn primary" for="file">Pilih video</label><input id="file" type="file" accept="video/*"><button class="btn" id="analyze" disabled>Analisis gerakan</button><button class="btn" id="export" disabled>Ekspor CSV</button></div>
-      <div class="status" id="status">Menunggu video.</div>
+      <div class="status" id="status">Menunggu video.</div><section class="light-panel"><div class="light-head"><div><b>Kualitas pencahayaan</b><small id="lightStatus">Menunggu video untuk diperiksa</small></div><span id="lightBadge" class="light-badge">—</span></div><label class="light-toggle"><input type="checkbox" id="autoLight" checked> Tingkatkan pencahayaan otomatis saat analisis</label><div class="light-controls"><label>Kecerahan <output id="brightValue">115%</output><input id="brightness" type="range" min="100" max="180" value="115"></label><label>Kontras <output id="contrastValue">110%</output><input id="contrast" type="range" min="100" max="160" value="110"></label></div><p>Video asli tidak diubah. Penyesuaian hanya diterapkan pada pratinjau dan frame yang dianalisis; detail yang hilang karena gelap tidak dapat dipulihkan sepenuhnya.</p></section><section class="light-panel age-panel"><b>Konteks kelompok usia (opsional)</b><small>Pilih hanya jika usia diketahui dari pengguna/wali. Aplikasi tidak menebak usia atau status anak dari penampilan.</small><select id="ageContext"><option value="Tidak diketahui">Tidak diketahui</option><option value="Anak-anak (di bawah 13 tahun)">Anak-anak (di bawah 13 tahun)</option><option value="Remaja (13–17 tahun)">Remaja (13–17 tahun)</option><option value="Dewasa (18 tahun ke atas)">Dewasa (18 tahun ke atas)</option></select></section>
       <section class="report-panel" id="reportPanel"><div class="report-heading"><div><span class="report-kicker">AI ACTIVITY REPORT</span><h2>Laporan hasil analisis</h2></div><button class="btn" id="reportDownload" disabled>Unduh laporan</button></div><div id="reportContent" class="report-content"><p class="report-empty">Laporan akan dibuat setelah video selesai dianalisis.</p></div></section><section class="activity-panel"><h2>Deteksi aktivitas awal</h2><div id="activitySummary" class="activity-summary">Analisis video untuk melihat perkiraan aktivitas.</div><div id="activityTimeline" class="activity-timeline"></div><p class="activity-hint">Label aktivitas saat ini berbasis aturan gerakan tubuh dan masih berupa perkiraan. Interaksi dengan benda belum dapat dipastikan hanya dari pose tubuh.</p></section><div class="table-wrap"><table><thead><tr><th>Waktu (detik)</th><th>Siku kiri</th><th>Siku kanan</th><th>Lutut kiri</th><th>Lutut kanan</th></tr></thead><tbody id="rows"><tr><td colspan="5">Belum ada data analisis.</td></tr></tbody></table></div>
     </section>
     <aside class="panel">
@@ -34,6 +34,12 @@ const video = document.querySelector('#video');
 const stage = document.querySelector('#stage');
 const canvas = document.querySelector('#overlay');
 const ctx = canvas.getContext('2d');
+const analysisCanvas=document.createElement('canvas');
+const analysisCtx=analysisCanvas.getContext('2d',{willReadFrequently:true});
+let lightingInfo={mean:null,label:'Belum diperiksa'};
+const brightnessInput=document.querySelector('#brightness');
+const contrastInput=document.querySelector('#contrast');
+const autoLightInput=document.querySelector('#autoLight');
 const statusEl = document.querySelector('#status');
 const analyzeBtn = document.querySelector('#analyze');
 const exportBtn = document.querySelector('#export');
@@ -51,6 +57,10 @@ const average = key => {
 };
 const fmt = seconds => Number.isFinite(seconds) ? Math.floor(seconds/60)+':'+String(Math.floor(seconds%60)).padStart(2,'0') : '—';
 
+function getVideoFilter(){ const bright=Number(brightnessInput.value), contrast=Number(contrastInput.value); return autoLightInput.checked ? 'brightness('+bright+'%) contrast('+contrast+'%)' : 'none'; }
+function updateFilterLabels(){ document.querySelector('#brightValue').textContent=brightnessInput.value+'%'; document.querySelector('#contrastValue').textContent=contrastInput.value+'%'; video.style.filter=getVideoFilter(); }
+function inspectLighting(){ if(!video.videoWidth||!video.videoHeight)return; const w=96,h=Math.max(1,Math.round(96*video.videoHeight/video.videoWidth)); analysisCanvas.width=w;analysisCanvas.height=h;analysisCtx.filter='none';analysisCtx.drawImage(video,0,0,w,h);const data=analysisCtx.getImageData(0,0,w,h).data;let total=0;for(let i=0;i<data.length;i+=4)total+=.2126*data[i]+.7152*data[i+1]+.0722*data[i+2];const mean=total/(data.length/4);lightingInfo={mean,label:mean<55?'Gelap':mean<90?'Agak gelap':'Cukup terang'};document.querySelector('#lightStatus').textContent='Rata-rata cahaya: '+Math.round(mean)+'/255 · '+lightingInfo.label;document.querySelector('#lightBadge').textContent=lightingInfo.label;if(mean<90){autoLightInput.checked=true;brightnessInput.value=mean<55?'150':'125';contrastInput.value='115';}updateFilterLabels(); }
+function drawAnalysisFrame(){analysisCanvas.width=video.videoWidth;analysisCanvas.height=video.videoHeight;analysisCtx.filter=getVideoFilter();analysisCtx.drawImage(video,0,0,analysisCanvas.width,analysisCanvas.height);analysisCtx.filter='none';return analysisCanvas;}
 function fitVideoFrame() {
   if (!video.videoWidth || !video.videoHeight) return;
   const ratio=video.videoWidth/video.videoHeight;
@@ -128,6 +138,7 @@ function renderReport() {
   const seconds=(dominant[1]*.2).toFixed(1);
   const elbow=average('left_elbow'), knee=average('left_knee');
   const bodySeen=samples.length;
+  const ageContext=document.querySelector('#ageContext').value;
   const duration=video.duration;
   const summaryText=dominant[0]==='Bergerak / kemungkinan berjalan'
     ? 'Subjek menunjukkan perpindahan posisi tubuh atau kaki selama rekaman. Pola ini dapat mengindikasikan gerakan berjalan, tetapi perlu ditinjau pada video.'
@@ -138,12 +149,12 @@ function renderReport() {
     : 'Subjek paling sering berada pada posisi relatif stabil. Gerakan kecil atau aktivitas tangan masih mungkin terjadi.';
   document.querySelector('#reportContent').innerHTML=
     '<div class="report-conclusion"><span>Aktivitas yang paling sering terdeteksi</span><h3>'+dominant[0]+'</h3><p>'+summaryText+'</p></div>'+
-    '<div class="report-stats"><div><small>Durasi video</small><b>'+fmt(duration)+'</b></div><div><small>Pose terdeteksi</small><b>'+bodySeen+' frame sampel</b></div><div><small>Durasi label utama</small><b>± '+seconds+' detik</b></div><div><small>Sudut rata-rata kiri</small><b>Siku '+elbow+' · Lutut '+knee+'</b></div></div>'+
+    '<div class="report-stats"><div><small>Kelompok usia (input)</small><b>'+ageContext+'</b></div><div><small>Kondisi cahaya</small><b>'+lightingInfo.label+'</b></div><div><small>Durasi video</small><b>'+fmt(duration)+'</b></div><div><small>Pose terdeteksi</small><b>'+bodySeen+' frame sampel</b></div><div><small>Durasi label utama</small><b>± '+seconds+' detik</b></div><div><small>Sudut rata-rata kiri</small><b>Siku '+elbow+' · Lutut '+knee+'</b></div></div>'+
     '<h3 class="report-subtitle">Urutan aktivitas</h3><div class="report-sequence">'+groups.map((g,i)=>'<div class="report-event"><b>'+String(i+1).padStart(2,'0')+'. '+g.label+'</b><span>'+g.start.toFixed(1)+'–'+(g.end+.2).toFixed(1)+' detik</span></div>').join('')+'</div>'+
     '<div class="report-caution"><b>Batasan hasil</b><p>Ini adalah perkiraan berbasis pola landmark tubuh, bukan pemahaman penuh atas adegan. Sistem belum mengidentifikasi objek atau membuktikan interaksi seperti menggenggam, mengambil, membuka, atau meletakkan benda. Tinjau kembali video sebelum mengambil kesimpulan.</p></div>';
   document.querySelector('#reportDownload').disabled=false;
   document.querySelector('#reportDownload').onclick=()=>{
-    const lines=['LAPORAN AI MOTION ANALYZER','Durasi video: '+fmt(duration),'Sampel pose terdeteksi: '+bodySeen,'Aktivitas dominan: '+dominant[0],summaryText,'','URUTAN AKTIVITAS',...groups.map((g,i)=>(i+1)+'. '+g.label+' ('+g.start.toFixed(1)+'–'+(g.end+.2).toFixed(1)+' detik)'),'','BATASAN: Perkiraan berbasis pose; bukan bukti interaksi objek.'];
+    const lines=['LAPORAN AI MOTION ANALYZER','Kelompok usia (input pengguna): '+document.querySelector('#ageContext').value,'Kondisi cahaya: '+lightingInfo.label,'Durasi video: '+fmt(duration),'Sampel pose terdeteksi: '+bodySeen,'Aktivitas dominan: '+dominant[0],summaryText,'','URUTAN AKTIVITAS',...groups.map((g,i)=>(i+1)+'. '+g.label+' ('+g.start.toFixed(1)+'–'+(g.end+.2).toFixed(1)+' detik)'),'','BATASAN: Perkiraan berbasis pose; bukan bukti interaksi objek.'];
     const blob=new Blob([lines.join('\n')],{type:'text/plain;charset=utf-8'});
     const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='laporan-ai-motion-analyzer.txt';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
   };
@@ -180,7 +191,7 @@ document.querySelector('#file').addEventListener('change',event=>{
   const file=event.target.files?.[0]; if(!file) return;
   if(objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl=URL.createObjectURL(file);
-  video.src=objectUrl; video.hidden=false;
+  video.src=objectUrl; video.hidden=false; video.style.filter='none';
   document.querySelector('#placeholder').hidden=true;
   analyzeBtn.disabled=false; exportBtn.disabled=true; samples=[];
   ctx.clearRect(0,0,canvas.width,canvas.height);
@@ -190,10 +201,10 @@ document.querySelector('#file').addEventListener('change',event=>{
   document.querySelector('#knee').textContent='—';
   statusEl.textContent='Video siap. Tekan Analisis gerakan.';
 });
-video.addEventListener('loadedmetadata',()=>{
-  document.querySelector('#duration').textContent=fmt(video.duration);
-  fitVideoFrame();
-});
+video.addEventListener('loadedmetadata',()=>{ document.querySelector('#duration').textContent=fmt(video.duration); fitVideoFrame(); video.addEventListener('loadeddata',inspectLighting,{once:true}); });
+brightnessInput.addEventListener('input',updateFilterLabels);
+contrastInput.addEventListener('input',updateFilterLabels);
+autoLightInput.addEventListener('change',updateFilterLabels);
 window.addEventListener('resize',fitVideoFrame);
 
 analyzeBtn.addEventListener('click',async()=>{
@@ -209,7 +220,8 @@ analyzeBtn.addEventListener('click',async()=>{
       await seekTo(time);
       const timestamp=Math.max(lastTimestamp+1,Math.round(time*1000));
       lastTimestamp=timestamp;
-      const result=pose.detectForVideo(video,timestamp);
+      const analysisFrame=drawAnalysisFrame();
+      const result=pose.detectForVideo(analysisFrame,timestamp);
       const lm=result.landmarks?.[0];
       if(lm) {
         draw(lm);
