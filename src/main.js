@@ -14,7 +14,7 @@ app.innerHTML = `
       </div>
       <div class="actions"><label class="btn primary" for="file">Pilih video</label><input id="file" type="file" accept="video/*"><button class="btn" id="analyze" disabled>Analisis gerakan</button><button class="btn" id="export" disabled>Ekspor CSV</button></div>
       <div class="status" id="status">Menunggu video.</div>
-      <div class="table-wrap"><table><thead><tr><th>Waktu (detik)</th><th>Siku kiri</th><th>Siku kanan</th><th>Lutut kiri</th><th>Lutut kanan</th></tr></thead><tbody id="rows"><tr><td colspan="5">Belum ada data analisis.</td></tr></tbody></table></div>
+      <section class="activity-panel"><h2>Deteksi aktivitas awal</h2><div id="activitySummary" class="activity-summary">Analisis video untuk melihat perkiraan aktivitas.</div><div id="activityTimeline" class="activity-timeline"></div><p class="activity-hint">Label aktivitas saat ini berbasis aturan gerakan tubuh dan masih berupa perkiraan. Interaksi dengan benda belum dapat dipastikan hanya dari pose tubuh.</p></section><div class="table-wrap"><table><thead><tr><th>Waktu (detik)</th><th>Siku kiri</th><th>Siku kanan</th><th>Lutut kiri</th><th>Lutut kanan</th></tr></thead><tbody id="rows"><tr><td colspan="5">Belum ada data analisis.</td></tr></tbody></table></div>
     </section>
     <aside class="panel">
       <h2>Ringkasan gerakan</h2>
@@ -93,6 +93,43 @@ async function loadModel() {
   document.querySelector('#modelState').textContent='Siap';
   return landmarker;
 }
+function classifyActivities() {
+  const ankleMotion = samples.map((sample,index) => {
+    if (!index) return 0;
+    const prev=samples[index-1];
+    const now=sample.points, before=prev.points;
+    return Math.hypot(now[27].x-before[27].x,now[27].y-before[27].y)+Math.hypot(now[28].x-before[28].x,now[28].y-before[28].y);
+  });
+  return samples.map((sample,index) => {
+    const p=sample.points;
+    const leftKnee=sample.left_knee ?? 180, rightKnee=sample.right_knee ?? 180;
+    const kneeAvg=(leftKnee+rightKnee)/2;
+    const handRaised=(p[15].y < p[11].y-.04 && p[15].visibility>.45) || (p[16].y < p[12].y-.04 && p[16].visibility>.45);
+    const armExtended=(sample.left_elbow>145 || sample.right_elbow>145);
+    const moving=ankleMotion[index]>.035;
+    if(handRaised && armExtended) return 'Menjangkau / tangan terangkat';
+    if(kneeAvg<125) return 'Posisi duduk / jongkok';
+    if(moving) return 'Bergerak / kemungkinan berjalan';
+    return 'Berdiri / posisi relatif stabil';
+  });
+}
+function renderActivityTimeline() {
+  if(!samples.length) return;
+  const labels=classifyActivities();
+  samples.forEach((sample,index)=>sample.activity=labels[index]);
+  const groups=[];
+  labels.forEach((label,index)=>{
+    const previous=groups[groups.length-1];
+    if(previous && previous.label===label) previous.end=samples[index].time;
+    else groups.push({label,start:samples[index].time,end:samples[index].time});
+  });
+  const summary=[...new Set(labels)].map(label => {
+    const count=labels.filter(x=>x===label).length;
+    return {label,seconds:(count*.2).toFixed(1)};
+  });
+  document.querySelector('#activitySummary').innerHTML=summary.map(x=>'<div class="activity-chip"><b>'+x.label+'</b><span>± '+x.seconds+' detik</span></div>').join('');
+  document.querySelector('#activityTimeline').innerHTML=groups.map(g=>'<div class="timeline-row"><b>'+g.label+'</b><span>'+g.start.toFixed(1)+'s – '+(g.end+.2).toFixed(1)+'s</span></div>').join('');
+}
 function seekTo(time) {
   if (Math.abs(video.currentTime-time)<0.025) return Promise.resolve();
   return new Promise((resolve,reject)=>{
@@ -143,12 +180,12 @@ analyzeBtn.addEventListener('click',async()=>{
         draw(lm);
         samples.push({time:Number(time.toFixed(2)),
           left_elbow:angle(lm[11],lm[13],lm[15]), right_elbow:angle(lm[12],lm[14],lm[16]),
-          left_knee:angle(lm[23],lm[25],lm[27]), right_knee:angle(lm[24],lm[26],lm[28])});
+          left_knee:angle(lm[23],lm[25],lm[27]), right_knee:angle(lm[24],lm[26],lm[28]), points:lm.map(p=>({x:p.x,y:p.y,visibility:p.visibility??1}))});
       }
       statusEl.textContent=`Menganalisis… ${Math.min(100,Math.round(time/duration*100))}% · ${samples.length} pose ditemukan`;
       if(frameIndex++ % 5 === 0) await new Promise(requestAnimationFrame);
     }
-    document.querySelector('#frames').textContent=String(samples.length);
+    document.querySelector('#frames').textContent=String(samples.length);\n    renderActivityTimeline();
     document.querySelector('#elbow').textContent=average('left_elbow');
     document.querySelector('#knee').textContent=average('left_knee');
     document.querySelector('#rows').innerHTML=samples.slice(0,150).map(s=>'<tr><td>'+s.time.toFixed(2)+'</td><td>'+(s.left_elbow??'—')+'°</td><td>'+(s.right_elbow??'—')+'°</td><td>'+(s.left_knee??'—')+'°</td><td>'+(s.right_knee??'—')+'°</td></tr>').join('') || '<tr><td colspan="5">Pose tidak terdeteksi. Pastikan tubuh terlihat jelas dan tidak terpotong.</td></tr>';
