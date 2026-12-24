@@ -32,6 +32,18 @@ app.innerHTML = `
       <label class="secret-label" for="secretOutput"><span id="secretOutputLabel">HASIL KODE · SIAP DISALIN ATAU DIUNDUH</span></label><textarea id="secretOutput" rows="6" readonly placeholder="Kode hasil perubahan akan tampil di sini…"></textarea>
       <div class="actions secret-actions"><button class="btn" id="secretCopy" disabled>Salin hasil</button><button class="btn" id="secretDownload" disabled>Unduh paket pesan</button><button class="btn" id="secretUseOutput" disabled>Pindahkan hasil ke masukan</button></div>
       <p class="secret-note"><b>Perhatian:</b> Bilangan biner, Base64, dan ROT13 adalah cara mengubah bentuk tulisan, bukan pengamanan rahasia yang kuat. Jangan gunakan untuk menyimpan kata sandi atau data penting.</p>
+      <section class="aes-panel">
+        <div class="evidence-title"><div><span class="report-kicker">SECURE MESSAGE</span><h2>AES-256 ENCRYPTION</h2></div><span class="light-badge">AES-GCM</span></div>
+        <p class="activity-hint">Enkripsi dan dekripsi berjalan di perangkat ini. Passphrase tidak dikirim atau disimpan oleh aplikasi.</p>
+        <label class="secret-label" for="aesMode">TINDAKAN</label><select id="aesMode" class="secret-mode-select"><option value="encrypt">Enkripsi pesan</option><option value="decrypt">Dekripsi paket</option></select>
+        <label class="secret-label" for="aesPassword">PASSPHRASE</label><input id="aesPassword" type="password" autocomplete="new-password" placeholder="Minimal 10 karakter">
+        <label class="secret-label" for="aesInput"><span id="aesInputLabel">PESAN YANG AKAN DIENKRIPSI</span></label><textarea id="aesInput" rows="5" placeholder="Tulis pesan rahasia…"></textarea>
+        <div class="actions secret-actions"><button class="btn primary" id="aesProcess">Enkripsi sekarang</button><button class="btn" id="aesClear">Bersihkan</button></div>
+        <div id="aesStatus" class="activity-hint" aria-live="polite">Siap digunakan.</div>
+        <label class="secret-label" for="aesOutput">HASIL / PAKET TERENKRIPSI</label><textarea id="aesOutput" rows="6" readonly placeholder="Hasil akan muncul di sini…"></textarea>
+        <div class="actions secret-actions"><button class="btn" id="aesCopy" disabled>Salin hasil</button><button class="btn" id="aesDownload" disabled>Unduh paket</button><button class="btn" id="aesUse" disabled>Gunakan sebagai masukan</button></div>
+        <p class="secret-note"><b>Penting:</b> Passphrase yang hilang tidak dapat dipulihkan. Simpan terpisah dari paket terenkripsi.</p>
+      </section>
     </section>
     <section class="panel">
       <h2>Video analysis</h2>
@@ -126,6 +138,43 @@ document.querySelector('#secretCopy').addEventListener('click',async()=>{setSecr
 document.querySelector('#secretDownload').addEventListener('click',()=>{setSecretProgress(25,'Menyiapkan paket unduhan');const payload={app:'AI Motion Analyzer - Secret Messages',version:1,format:document.querySelector('#secretFormat').value,contentType:document.querySelector('#secretMode').value==='encode'?'encoded':'decoded',content:document.querySelector('#secretOutput').value};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='pesan-rahasia-'+payload.format+'.json';link.click();setSecretProgress(100,'Paket siap diunduh');setTimeout(()=>URL.revokeObjectURL(url),1000);});
 document.querySelector('#secretUseOutput').addEventListener('click',()=>{document.querySelector('#secretInput').value=document.querySelector('#secretOutput').value;document.querySelector('#secretMode').value=document.querySelector('#secretMode').value==='encode'?'decode':'encode';document.querySelector('#secretStatus').textContent='Hasil dipindahkan ke kolom masukan. Mode juga disesuaikan; tekan Ubah sekarang untuk melanjutkan.';});
 document.querySelector('#secretFile').addEventListener('change',async event=>{const file=event.target.files?.[0];if(!file)return;try{setSecretProgress(10,'Membaca file pesan');if(file.size>2*1024*1024)throw new Error('Ukuran file maksimal 2 MB.');const text=await file.text();setSecretProgress(70,'Memeriksa isi file');if(file.name.toLowerCase().endsWith('.json')){const packageData=JSON.parse(text);if(packageData.app!=='AI Motion Analyzer - Secret Messages'||!['binary','base64','rot13'].includes(packageData.format)||typeof packageData.content!=='string')throw new Error('File paket pesan tidak dikenali atau tidak lengkap.');document.querySelector('#secretFormat').value=packageData.format;document.querySelector('#secretMode').value=packageData.contentType==='encoded'?'decode':'encode';document.querySelector('#secretInput').value=packageData.content;document.querySelector('#secretStatus').textContent='Paket pesan berhasil dimuat. Jenis kode dan tindakan sudah dipilih otomatis. Tekan Ubah sekarang untuk melihat hasil.';setSecretProgress(100,'File berhasil dimuat');}else{document.querySelector('#secretInput').value=text;document.querySelector('#secretMode').value='decode';document.querySelector('#secretStatus').textContent='File teks berhasil dimuat. Pilih jenis kode yang digunakan saat membuatnya, lalu tekan Ubah sekarang.';setSecretProgress(100,'File berhasil dimuat');}}catch(error){document.querySelector('#secretStatus').textContent='File tidak dapat dimuat: '+error.message;setSecretProgress(100,'File gagal dimuat');}event.target.value='';});
+
+
+const aesTextEncoder=new TextEncoder(),aesTextDecoder=new TextDecoder('utf-8',{fatal:true});
+function aesB64(bytes){let x='';bytes.forEach(b=>x+=String.fromCharCode(b));return btoa(x);}
+function aesUnB64(value){return Uint8Array.from(atob(value),c=>c.charCodeAt(0));}
+async function aesKey(pass,salt){const material=await crypto.subtle.importKey('raw',aesTextEncoder.encode(pass),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:310000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);}
+async function runAes(){
+ const mode=document.querySelector('#aesMode').value,pass=document.querySelector('#aesPassword').value,input=document.querySelector('#aesInput').value,out=document.querySelector('#aesOutput'),status=document.querySelector('#aesStatus'),btn=document.querySelector('#aesProcess');
+ btn.disabled=true;out.value='';
+ try{
+  if(!crypto.subtle)throw Error('Web Crypto tidak tersedia. Buka situs melalui HTTPS dan browser terbaru.');
+  if(pass.length<10)throw Error('Passphrase minimal 10 karakter.');
+  if(!input.trim())throw Error('Masukkan pesan atau paket JSON.');
+  status.textContent='Memproses secara lokal…';let result;
+  if(mode==='encrypt'){
+   const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await aesKey(pass,salt);
+   const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,aesTextEncoder.encode(input));
+   result=JSON.stringify({app:'AI Motion Analyzer - Secret Messages',version:1,format:'aes-256-gcm',kdf:'PBKDF2-SHA-256',iterations:310000,salt:aesB64(salt),iv:aesB64(iv),ciphertext:aesB64(new Uint8Array(cipher))},null,2);
+  }else{
+   const p=JSON.parse(input);
+   if(p.app!=='AI Motion Analyzer - Secret Messages'||p.version!==1||p.format!=='aes-256-gcm'||p.kdf!=='PBKDF2-SHA-256'||p.iterations!==310000)throw Error('Paket tidak dikenali atau tidak lengkap.');
+   const salt=aesUnB64(p.salt),iv=aesUnB64(p.iv),data=aesUnB64(p.ciphertext);
+   if(salt.length!==16||iv.length!==12||data.length<16)throw Error('Struktur paket tidak valid.');
+   const key=await aesKey(pass,salt),plain=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,data);result=aesTextDecoder.decode(plain);
+  }
+  out.value=result;['aesCopy','aesDownload','aesUse'].forEach(id=>document.querySelector('#'+id).disabled=false);
+  status.textContent=mode==='encrypt'?'Enkripsi berhasil. Simpan paket dan passphrase secara terpisah.':'Dekripsi berhasil.';
+ }catch(e){status.textContent='Gagal: '+(e.name==='OperationError'?'Passphrase salah atau paket rusak.':e.message);['aesCopy','aesDownload','aesUse'].forEach(id=>document.querySelector('#'+id).disabled=true);}
+ finally{btn.disabled=false;}
+}
+function updateAesUI(){const dec=document.querySelector('#aesMode').value==='decrypt';document.querySelector('#aesInputLabel').textContent=dec?'TEMPEL PAKET JSON TERENKRIPSI':'PESAN YANG AKAN DIENKRIPSI';document.querySelector('#aesInput').placeholder=dec?'Tempel seluruh isi paket JSON…':'Tulis pesan rahasia…';document.querySelector('#aesProcess').textContent=dec?'Dekripsi sekarang':'Enkripsi sekarang';}
+document.querySelector('#aesMode').addEventListener('change',updateAesUI);updateAesUI();
+document.querySelector('#aesProcess').addEventListener('click',runAes);
+document.querySelector('#aesClear').addEventListener('click',()=>{['aesPassword','aesInput','aesOutput'].forEach(id=>document.querySelector('#'+id).value='');document.querySelector('#aesStatus').textContent='Kolom dibersihkan.';['aesCopy','aesDownload','aesUse'].forEach(id=>document.querySelector('#'+id).disabled=true);});
+document.querySelector('#aesCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.querySelector('#aesOutput').value);document.querySelector('#aesStatus').textContent='Hasil disalin.';}catch{document.querySelector('#aesStatus').textContent='Salin manual: pilih teks hasil.';}});
+document.querySelector('#aesDownload').addEventListener('click',()=>{const blob=new Blob([document.querySelector('#aesOutput').value],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='secret-message-aes256.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+document.querySelector('#aesUse').addEventListener('click',()=>{document.querySelector('#aesInput').value=document.querySelector('#aesOutput').value;document.querySelector('#aesMode').value=document.querySelector('#aesMode').value==='encrypt'?'decrypt':'encrypt';updateAesUI();});
 
 const video = document.querySelector('#video');
 const stage = document.querySelector('#stage');
