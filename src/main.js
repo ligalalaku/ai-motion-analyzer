@@ -58,13 +58,18 @@ function secretBinaryToUtf8(value){const clean=value.trim();if(!clean)return '';
 function secretToBase64(value){const bytes=new TextEncoder().encode(value);let binary='';bytes.forEach(byte=>binary+=String.fromCharCode(byte));return btoa(binary);}
 function secretFromBase64(value){const binary=atob(value.replace(/\s+/g,''));return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(binary,char=>char.charCodeAt(0)));}
 function secretRot13(value){return value.replace(/[a-zA-Z]/g,char=>String.fromCharCode((char<='Z'?65:97)+((char.charCodeAt(0)-(char<='Z'?65:97)+13)%26)));}
+let secretProgressHideTimer=null;
 function setSecretProgress(percent,label,visible=true){
  const wrap=document.querySelector('#secretProgress'),fill=document.querySelector('#secretProgressFill'),value=document.querySelector('#secretProgressValue'),bar=document.querySelector('#secretProgressBar');
  if(!wrap)return;
+ if(secretProgressHideTimer){clearTimeout(secretProgressHideTimer);secretProgressHideTimer=null;}
  wrap.hidden=!visible;
  const amount=Math.max(0,Math.min(100,Math.round(percent)));
  fill.style.width=amount+'%';value.textContent=amount+'%';bar.setAttribute('aria-valuenow',String(amount));
  document.querySelector('#secretProgressLabel').textContent=label||'Memproses…';
+ if(visible&&amount>=100){
+  secretProgressHideTimer=setTimeout(()=>{wrap.hidden=true;secretProgressHideTimer=null;},900);
+ }
 }
 const secretNextFrame=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve()));
 async function processSecretMessage(){
