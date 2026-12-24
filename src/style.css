@@ -330,3 +330,17 @@ video{display:block;width:100%;height:100%;max-height:70vh;object-fit:contain;ba
 .qr-result[hidden]{display:none}
 .qr-result canvas{display:block;width:min(100%,320px);height:auto;border:8px solid #fff;border-radius:5px}
 .qr-panel .secret-note{margin-top:14px}
+
+/* Compact Secret Messages tool navigation */
+.secret-tool-menu{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+.secret-tool-tab{display:grid;gap:5px;align-content:start;min-width:0;padding:13px 10px;border:1px solid #176c55;border-radius:11px;background:#071b1b;color:#a5c9bd;text-align:left;cursor:pointer;transition:.2s}
+.secret-tool-tab>span{font-size:20px}
+.secret-tool-tab b{font:800 10px ui-monospace,monospace;letter-spacing:.7px;color:#baffd5}
+.secret-tool-tab small{font-size:9px;line-height:1.35;color:#8fb5a6}
+.secret-tool-tab.active{border-color:#39e6ff;background:linear-gradient(145deg,#08352d,#08232a);box-shadow:0 0 0 1px #39e6ff25,0 0 18px #39e6ff16}
+.secret-tool-tab.active b,.secret-tool-tab.active>span{color:#58ff9a}
+.secret-tool-description{padding:10px 12px;margin-bottom:14px;border-left:3px solid #39e6ff;border-radius:5px;background:#071b1b;color:#a5c9bd;font-size:11px;line-height:1.55}
+.secret-tool-panel{display:none!important;margin-top:0}
+.secret-tool-panel.active{display:block!important}
+.secret-panel>.secret-tool-panel{width:100%}
+@media(max-width:480px){.secret-tool-menu{gap:6px}.secret-tool-tab{padding:10px 7px}.secret-tool-tab b{font-size:9px}.secret-tool-tab small{font-size:8px}}
