@@ -292,10 +292,14 @@ analyzeBtn.addEventListener('click',async()=>{
       lastTimestamp=timestamp;
       const analysisFrame=drawAnalysisFrame();
       const result=pose.detectForVideo(analysisFrame,timestamp);
-      if(detector && frameIndex%2===0){try{const detected=detector.detectForVideo(analysisFrame,timestamp);const items=(detected.detections||[]).map(d=>({name:d.categories?.[0]?.categoryName||'objek',score:d.categories?.[0]?.score||0,boundingBox:d.boundingBox}));if(items.length){objectObservations.push({time:Number(time.toFixed(2)),items});drawObjectBoxes(detected.detections||[]);}}catch(e){console.warn('Frame object detection skipped',e);}}
+      let detectionsThisFrame=[];
+      if(detector && frameIndex%2===0){try{const detected=detector.detectForVideo(analysisFrame,timestamp);detectionsThisFrame=detected.detections||[];const items=detectionsThisFrame.map(d=>({name:d.categories?.[0]?.categoryName||'objek',score:d.categories?.[0]?.score||0,boundingBox:d.boundingBox}));if(items.length)objectObservations.push({time:Number(time.toFixed(2)),items});}catch(e){console.warn('Frame object detection skipped',e);}}
       const lm=result.landmarks?.[0];
       if(lm) {
         draw(lm);
+      }
+      if(detectionsThisFrame.length) drawObjectBoxes(detectionsThisFrame);
+      if(lm) {
         samples.push({time:Number(time.toFixed(2)),
           left_elbow:angle(lm[11],lm[13],lm[15]), right_elbow:angle(lm[12],lm[14],lm[16]),
           left_knee:angle(lm[23],lm[25],lm[27]), right_knee:angle(lm[24],lm[26],lm[28]), points:lm.map(p=>({x:p.x,y:p.y,visibility:p.visibility??1}))});
