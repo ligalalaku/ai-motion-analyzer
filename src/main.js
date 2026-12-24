@@ -1,5 +1,5 @@
 import './style.css';
-import { FilesetResolver, PoseLandmarker } from '@mediapipe/tasks-vision';
+import { FilesetResolver, PoseLandmarker, ObjectDetector } from '@mediapipe/tasks-vision';
 
 const app = document.querySelector('#app');
 app.innerHTML = `
@@ -14,7 +14,7 @@ app.innerHTML = `
       </div>
       <div class="actions"><label class="btn primary" for="file">Pilih video</label><input id="file" type="file" accept="video/*"><button class="btn" id="analyze" disabled>Analisis gerakan</button><button class="btn" id="export" disabled>Ekspor CSV</button></div>
       <div class="status" id="status">Menunggu video.</div><section class="light-panel"><div class="light-head"><div><b>Kualitas pencahayaan</b><small id="lightStatus">Menunggu video untuk diperiksa</small></div><span id="lightBadge" class="light-badge">—</span></div><label class="light-toggle"><input type="checkbox" id="autoLight" checked> Tingkatkan pencahayaan otomatis saat analisis</label><div class="light-controls"><label>Kecerahan <output id="brightValue">115%</output><input id="brightness" type="range" min="100" max="180" value="115"></label><label>Kontras <output id="contrastValue">110%</output><input id="contrast" type="range" min="100" max="160" value="110"></label></div><p>Video asli tidak diubah. Penyesuaian hanya diterapkan pada pratinjau dan frame yang dianalisis; detail yang hilang karena gelap tidak dapat dipulihkan sepenuhnya.</p></section><section class="evidence-panel"><div class="evidence-title"><div><span class="report-kicker">INCIDENT REVIEW</span><h2>Peninjauan kejadian</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Catat bagian video yang perlu ditinjau. Penanda adalah observasi untuk pemeriksaan manusia, bukan kesimpulan tentang penyebab atau pelaku.</p><div class="evidence-meta"><div><small>Nama file</small><b id="evidenceFile">Belum ada video</b></div><div><small>SHA-256 video asli</small><b id="evidenceHash">Belum dihitung</b></div></div><label class="evidence-label">Jenis kejadian<select id="eventType"><option>Gerakan mendadak</option><option>Perubahan posisi / terjatuh (perlu verifikasi)</option><option>Interaksi dengan benda (perlu verifikasi)</option><option>Orang masuk / keluar area</option><option>Bagian video tidak terlihat jelas</option><option>Catatan umum</option></select></label><label class="evidence-label">Catatan pengamat<textarea id="eventNote" rows="2" placeholder="Tuliskan apa yang terlihat, tanpa menyimpulkan hal yang belum pasti..."></textarea></label><div class="actions"><button class="btn" id="addMarker" disabled>Tambahkan penanda pada waktu video</button><button class="btn" id="exportEvidence" disabled>Ekspor catatan peninjauan</button></div><div id="markerList" class="marker-list"><p class="report-empty">Belum ada penanda kejadian.</p></div><p class="evidence-footnote">Simpan file video asli secara terpisah. Hash membantu memeriksa apakah file berubah, tetapi tidak membuktikan keaslian sumber atau kebenaran suatu kejadian.</p></section><section class="light-panel age-panel"><b>Konteks kelompok usia (opsional)</b><small>Pilih hanya jika usia diketahui dari pengguna/wali. Aplikasi tidak menebak usia atau status anak dari penampilan.</small><select id="ageContext"><option value="Tidak diketahui">Tidak diketahui</option><option value="Anak-anak (di bawah 13 tahun)">Anak-anak (di bawah 13 tahun)</option><option value="Remaja (13–17 tahun)">Remaja (13–17 tahun)</option><option value="Dewasa (18 tahun ke atas)">Dewasa (18 tahun ke atas)</option></select></section>
-      <section class="report-panel" id="reportPanel"><div class="report-heading"><div><span class="report-kicker">AI ACTIVITY REPORT</span><h2>Laporan hasil analisis</h2></div><button class="btn" id="reportDownload" disabled>Unduh laporan</button></div><div id="reportContent" class="report-content"><p class="report-empty">Laporan akan dibuat setelah video selesai dianalisis.</p></div></section><section class="signal-panel"><div class="evidence-title"><div><span class="report-kicker">AUTOMATIC REVIEW</span><h2>Sinyal gerakan untuk ditinjau</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Sistem menandai perubahan pose yang cukup besar agar dapat diperiksa. Penanda bukan bukti jatuh, kekerasan, kecelakaan, atau penyebab kejadian.</p><div id="signalList"><p class="report-empty">Sinyal akan muncul setelah analisis gerakan.</p></div></section><section class="activity-panel"><h2>Deteksi aktivitas awal</h2><div id="activitySummary" class="activity-summary">Analisis video untuk melihat perkiraan aktivitas.</div><div id="activityTimeline" class="activity-timeline"></div><p class="activity-hint">Label aktivitas saat ini berbasis aturan gerakan tubuh dan masih berupa perkiraan. Interaksi dengan benda belum dapat dipastikan hanya dari pose tubuh.</p></section><div class="table-wrap"><table><thead><tr><th>Waktu (detik)</th><th>Siku kiri</th><th>Siku kanan</th><th>Lutut kiri</th><th>Lutut kanan</th></tr></thead><tbody id="rows"><tr><td colspan="5">Belum ada data analisis.</td></tr></tbody></table></div>
+      <section class="report-panel" id="reportPanel"><div class="report-heading"><div><span class="report-kicker">AI ACTIVITY REPORT</span><h2>Laporan hasil analisis</h2></div><button class="btn" id="reportDownload" disabled>Unduh laporan</button></div><div id="reportContent" class="report-content"><p class="report-empty">Laporan akan dibuat setelah video selesai dianalisis.</p></div></section><section class="object-panel"><div class="evidence-title"><div><span class="report-kicker">OBJECT RECOGNITION</span><h2>Objek yang terlihat</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Mendeteksi kategori objek umum yang terlihat di frame. Deteksi tidak membuktikan kepemilikan, kontak, atau tindakan terhadap objek.</p><div id="objectSummary" class="object-summary"><p class="report-empty">Objek akan ditampilkan setelah analisis.</p></div><div id="objectEvents" class="object-events"></div></section><section class="signal-panel"><div class="evidence-title"><div><span class="report-kicker">AUTOMATIC REVIEW</span><h2>Sinyal gerakan untuk ditinjau</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Sistem menandai perubahan pose yang cukup besar agar dapat diperiksa. Penanda bukan bukti jatuh, kekerasan, kecelakaan, atau penyebab kejadian.</p><div id="signalList"><p class="report-empty">Sinyal akan muncul setelah analisis gerakan.</p></div></section><section class="activity-panel"><h2>Deteksi aktivitas awal</h2><div id="activitySummary" class="activity-summary">Analisis video untuk melihat perkiraan aktivitas.</div><div id="activityTimeline" class="activity-timeline"></div><p class="activity-hint">Label aktivitas saat ini berbasis aturan gerakan tubuh dan masih berupa perkiraan. Interaksi dengan benda belum dapat dipastikan hanya dari pose tubuh.</p></section><div class="table-wrap"><table><thead><tr><th>Waktu (detik)</th><th>Siku kiri</th><th>Siku kanan</th><th>Lutut kiri</th><th>Lutut kanan</th></tr></thead><tbody id="rows"><tr><td colspan="5">Belum ada data analisis.</td></tr></tbody></table></div>
     </section>
     <aside class="panel">
       <h2>Ringkasan gerakan</h2>
@@ -43,7 +43,7 @@ const autoLightInput=document.querySelector('#autoLight');
 const statusEl = document.querySelector('#status');
 const analyzeBtn = document.querySelector('#analyze');
 const exportBtn = document.querySelector('#export');
-let landmarker = null, samples = [], objectUrl = null, busy = false, originalFile = null, originalHash = null, eventMarkers = [];
+let landmarker = null, objectDetector = null, samples = [], objectUrl = null, busy = false, originalFile = null, originalHash = null, eventMarkers = [], objectObservations = [];
 
 const links = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[24,26],[26,28],[28,30],[30,32],[15,17],[15,19],[15,21],[16,18],[16,20],[16,22]];
 const angle = (a,b,c) => {
@@ -88,6 +88,9 @@ function draw(landmarks) {
     ctx.beginPath(); ctx.arc(p.x*w,p.y*h,Math.max(3,w/180),0,Math.PI*2); ctx.fill();
   }
 }
+async function loadObjectDetector(vision) { if(objectDetector) return objectDetector; const modelAssetPath='https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/float32/1/efficientdet_lite0.tflite'; objectDetector=await ObjectDetector.createFromOptions(vision,{baseOptions:{modelAssetPath,delegate:'CPU'},runningMode:'VIDEO',scoreThreshold:0.35,maxResults:8}); return objectDetector; }
+function drawObjectBoxes(detections){const w=canvas.width;ctx.lineWidth=Math.max(2,w/500);ctx.strokeStyle='#70d6a6';ctx.fillStyle='#70d6a6';ctx.font=Math.max(13,w/55)+'px sans-serif';for(const item of detections){const box=item.boundingBox;if(!box)continue;ctx.strokeRect(box.originX,box.originY,box.width,box.height);const category=item.categories?.[0];ctx.fillText((category?.categoryName||'objek')+' '+Math.round((category?.score||0)*100)+'%',Math.max(2,box.originX),Math.max(14,box.originY-5));}}
+function renderObjectSummary(){const counts={};for(const obs of objectObservations)for(const item of obs.items)counts[item.name]=(counts[item.name]||0)+1;const entries=Object.entries(counts).sort((a,b)=>b[1]-a[1]);document.querySelector('#objectSummary').innerHTML=entries.length?entries.map(([name,count])=>'<div class="object-chip"><b>'+name+'</b><span>'+count+' sampel terdeteksi</span></div>').join(''):'<p class="report-empty">Tidak ada objek yang terdeteksi dengan model ini. Objek kecil, tertutup, atau buram mungkin terlewat.</p>';document.querySelector('#objectEvents').innerHTML=objectObservations.slice(0,40).map(obs=>'<div class="object-event"><b>'+obs.time.toFixed(2)+' detik</b><span>'+obs.items.map(x=>x.name+' ('+Math.round(x.score*100)+'%)').join(', ')+'</span></div>').join('');}
 async function loadModel() {
   if (landmarker) return landmarker;
   statusEl.textContent='Memuat model AI pose… pastikan internet stabil.';
@@ -248,6 +251,7 @@ document.querySelector('#exportEvidence').addEventListener('click',()=>{
 
 document.querySelector('#file').addEventListener('change',async event=>{
   const file=event.target.files?.[0]; if(!file) return;
+  objectObservations=[];document.querySelector('#objectSummary').innerHTML='<p class="report-empty">Menunggu analisis video.</p>';document.querySelector('#objectEvents').innerHTML='';
   originalFile=file; originalHash=null; eventMarkers=[]; renderMarkers();
   document.querySelector('#evidenceFile').textContent=file.name;
   document.querySelector('#evidenceHash').textContent='Menghitung…';
@@ -276,6 +280,8 @@ analyzeBtn.addEventListener('click',async()=>{
   busy=true; analyzeBtn.disabled=true; exportBtn.disabled=true; samples=[];
   try {
     const pose=await loadModel();
+    let detector=null;try{const vision=await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');detector=await loadObjectDetector(vision);}catch(objectError){console.warn('Object detector tidak tersedia',objectError);}
+    objectObservations=[];
     video.pause();
     await seekTo(0);
     const duration=video.duration, step=.20;
@@ -286,6 +292,7 @@ analyzeBtn.addEventListener('click',async()=>{
       lastTimestamp=timestamp;
       const analysisFrame=drawAnalysisFrame();
       const result=pose.detectForVideo(analysisFrame,timestamp);
+      if(detector && frameIndex%2===0){try{const detected=detector.detectForVideo(analysisFrame,timestamp);const items=(detected.detections||[]).map(d=>({name:d.categories?.[0]?.categoryName||'objek',score:d.categories?.[0]?.score||0,boundingBox:d.boundingBox}));if(items.length){objectObservations.push({time:Number(time.toFixed(2)),items});drawObjectBoxes(detected.detections||[]);}}catch(e){console.warn('Frame object detection skipped',e);}}
       const lm=result.landmarks?.[0];
       if(lm) {
         draw(lm);
@@ -298,6 +305,7 @@ analyzeBtn.addEventListener('click',async()=>{
     }
     document.querySelector('#frames').textContent=String(samples.length);
     renderActivityTimeline();
+    renderObjectSummary();
     detectReviewSignals();
     renderReport();
     document.querySelector('#elbow').textContent=average('left_elbow');
