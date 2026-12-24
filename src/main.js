@@ -16,7 +16,6 @@ app.innerHTML = `
         <button class="secret-tool-tab active" type="button" data-tool="encoding" aria-selected="true"><span>⌨️</span><b>ENCODING</b><small>Binary · Base64 · ROT13</small></button>
         <button class="secret-tool-tab" type="button" data-tool="qr" aria-selected="false"><span>▦</span><b>QR MESSAGE</b><small>Buat & pindai kode QR</small></button>
         <button class="secret-tool-tab" type="button" data-tool="aes" aria-selected="false"><span>🔐</span><b>AES-256</b><small>Enkripsi & dekripsi</small></button>
-        <button class="secret-tool-tab" type="button" data-tool="history" aria-selected="false"><span>🕘</span><b>HISTORY</b><small>Riwayat proses</small></button>
       </div>
       <div class="secret-tool-description" id="secretToolDescription">Encoding digunakan untuk mengubah bentuk teks menjadi Binary, Base64, atau ROT13. Ini bukan enkripsi keamanan.</div>
       <div class="secret-tool-panel active" id="secretToolEncoding">      <div class="secret-mode-card">
@@ -61,13 +60,7 @@ app.innerHTML = `
         <div class="actions secret-actions"><button class="btn" id="aesCopy" disabled>Salin hasil</button><button class="btn" id="aesDownload" disabled>Unduh paket</button><button class="btn" id="aesUse" disabled>Gunakan sebagai masukan</button></div>
         <p class="secret-note"><b>Penting:</b> Passphrase yang hilang tidak dapat dipulihkan. Simpan terpisah dari paket terenkripsi.</p>
       </section>
-      <section class="aes-panel secret-tool-panel history-panel" id="secretToolHistory">
-        <div class="evidence-title"><div><span class="report-kicker">LOCAL ACTIVITY</span><h2>MESSAGE HISTORY</h2></div><span class="light-badge">ON THIS DEVICE</span></div>
-        <p class="activity-hint">Riwayat hasil proses disimpan di penyimpanan browser pada perangkat ini. Passphrase tidak pernah disimpan.</p>
-        <div class="actions secret-actions"><button class="btn" id="historyRefresh">Perbarui riwayat</button><button class="btn" id="historyClear">Hapus semua riwayat</button></div>
-        <div id="historyList" class="history-list"><p class="activity-hint">Belum ada riwayat.</p></div>
-        <p class="secret-note"><b>Privasi:</b> Riwayat dapat berisi teks asli atau paket terenkripsi. Jangan gunakan pada perangkat bersama jika isi pesan bersifat pribadi. Menghapus riwayat tidak menghapus file yang sudah kamu unduh.</p>
-      </section>
+
     </section>
     <section class="panel">
       <h2>Video analysis</h2>
@@ -126,7 +119,6 @@ async function processSecretMessage(){
   if(format==='rot13')result=secretRot13(input);
   setSecretProgress(88,'Menyiapkan hasil');await secretNextFrame();
   output.value=result;
-  saveSecretHistory('encoding',({binary:'Binary',base64:'Base64',rot13:'ROT13'}[format])+' · '+(mode==='encode'?'Encode':'Decode'),input,result);
   ['secretCopy','secretDownload','secretUseOutput'].forEach(id=>document.querySelector('#'+id).disabled=!result);
   status.textContent=mode==='encode'?'Berhasil diubah menjadi '+({binary:'kode biner',base64:'Base64',rot13:'ROT13'}[format])+'.':'Berhasil diterjemahkan kembali menjadi teks.';
   setSecretProgress(100,'Selesai');
@@ -189,7 +181,6 @@ async function runAes(){
    const key=await aesKey(pass,salt),plain=await crypto.subtle.decrypt({name:'AES-GCM',iv},key,data);result=aesTextDecoder.decode(plain);
   }
   out.value=result;
-  saveSecretHistory('aes','AES-256 · '+(mode==='encrypt'?'Enkripsi':'Dekripsi'),input,result);
   ['aesCopy','aesDownload','aesUse'].forEach(id=>document.querySelector('#'+id).disabled=false);
   status.textContent=mode==='encrypt'?'Enkripsi berhasil. Simpan paket dan passphrase secara terpisah.':'Dekripsi berhasil.';
  }catch(e){status.textContent='Gagal: '+(e.name==='OperationError'?'Passphrase salah atau paket rusak.':e.message);['aesCopy','aesDownload','aesUse'].forEach(id=>document.querySelector('#'+id).disabled=true);}
@@ -224,34 +215,15 @@ document.querySelector('#aesUse').addEventListener('click',()=>{document.querySe
 function updateQrMode(){const aes=document.querySelector('#qrMode').value==='aes';document.querySelector('#qrInputLabel').textContent=aes?'PAKET AES-256 TERENKRIPSI (JSON)':'PESAN YANG AKAN DIBUAT MENJADI QR';document.querySelector('#qrInput').placeholder=aes?'Pilih paket JSON AES atau tempel seluruh isinya…':'Tulis pesan yang ingin dimasukkan ke QR…';}
 document.querySelector('#qrMode').addEventListener('change',updateQrMode);updateQrMode();
 document.querySelector('#qrPackageFile').addEventListener('change',async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>2*1024*1024)throw Error('Ukuran file maksimal 2 MB.');const raw=await file.text(),p=JSON.parse(raw);if(p.app!=='AI Motion Analyzer - Secret Messages'||p.format!=='aes-256-gcm')throw Error('File bukan paket AES-256 aplikasi ini.');document.querySelector('#qrMode').value='aes';updateQrMode();document.querySelector('#qrInput').value=raw;document.querySelector('#qrFileName').textContent=file.name;document.querySelector('#qrStatus').textContent='Paket AES berhasil dimuat. Buat kode QR untuk membagikannya.';}catch(e){document.querySelector('#qrStatus').textContent='File tidak dapat dimuat: '+e.message;}event.target.value='';});
-document.querySelector('#qrGenerate').addEventListener('click',async()=>{const input=document.querySelector('#qrInput').value.trim(),mode=document.querySelector('#qrMode').value,status=document.querySelector('#qrStatus'),canvas=document.querySelector('#qrCanvas');try{if(!input)throw Error('Masukkan teks atau paket terlebih dahulu.');if(mode==='aes'){const p=JSON.parse(input);if(p.app!=='AI Motion Analyzer - Secret Messages'||p.format!=='aes-256-gcm'||p.kdf!=='PBKDF2-SHA-256')throw Error('Isi bukan paket AES-256 yang dikenali.');}if(input.length>5000)throw Error('Isi terlalu panjang untuk QR yang praktis. Maksimal 5.000 karakter.');status.textContent='Membuat kode QR…';await QRCode.toCanvas(canvas,input,{errorCorrectionLevel:'M',margin:3,width:320,color:{dark:'#061b16',light:'#ffffff'}});document.querySelector('#qrResult').hidden=false;saveSecretHistory('qr','QR Message · '+(mode==='aes'?'Paket AES':'Teks biasa'),input,input);status.textContent='Kode QR berhasil dibuat. Pindai dengan kamera untuk menguji isinya.';}catch(e){document.querySelector('#qrResult').hidden=true;status.textContent='QR gagal dibuat: '+e.message;}});
+document.querySelector('#qrGenerate').addEventListener('click',async()=>{const input=document.querySelector('#qrInput').value.trim(),mode=document.querySelector('#qrMode').value,status=document.querySelector('#qrStatus'),canvas=document.querySelector('#qrCanvas');try{if(!input)throw Error('Masukkan teks atau paket terlebih dahulu.');if(mode==='aes'){const p=JSON.parse(input);if(p.app!=='AI Motion Analyzer - Secret Messages'||p.format!=='aes-256-gcm'||p.kdf!=='PBKDF2-SHA-256')throw Error('Isi bukan paket AES-256 yang dikenali.');}if(input.length>5000)throw Error('Isi terlalu panjang untuk QR yang praktis. Maksimal 5.000 karakter.');status.textContent='Membuat kode QR…';await QRCode.toCanvas(canvas,input,{errorCorrectionLevel:'M',margin:3,width:320,color:{dark:'#061b16',light:'#ffffff'}});document.querySelector('#qrResult').hidden=false;status.textContent='Kode QR berhasil dibuat. Pindai dengan kamera untuk menguji isinya.';}catch(e){document.querySelector('#qrResult').hidden=true;status.textContent='QR gagal dibuat: '+e.message;}});
 document.querySelector('#qrDownload').addEventListener('click',()=>{const canvas=document.querySelector('#qrCanvas'),a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='secret-message-qr.png';a.click();});
 document.querySelector('#qrClear').addEventListener('click',()=>{document.querySelector('#qrInput').value='';document.querySelector('#qrPackageFile').value='';document.querySelector('#qrFileName').textContent='Opsional untuk paket AES';document.querySelector('#qrResult').hidden=true;document.querySelector('#qrStatus').textContent='Kolom QR dibersihkan.';});
 
 
-const secretToolDescriptions={encoding:'Encoding mengubah bentuk teks menjadi Binary, Base64, atau ROT13. Ini bukan enkripsi keamanan.',qr:'QR Message mengubah teks atau paket AES-256 menjadi gambar QR yang bisa dipindai. Untuk pesan rahasia, gunakan paket AES.',aes:'AES-256-GCM melindungi isi pesan dengan passphrase. Simpan passphrase secara terpisah dari paket terenkripsi.',history:'Lihat dan gunakan kembali hasil proses sebelumnya. Riwayat tersimpan lokal di browser perangkat ini.'};
+const secretToolDescriptions={encoding:'Encoding mengubah bentuk teks menjadi Binary, Base64, atau ROT13. Ini bukan enkripsi keamanan.',qr:'QR Message mengubah teks atau paket AES-256 menjadi gambar QR yang bisa dipindai. Untuk pesan rahasia, gunakan paket AES.',aes:'AES-256-GCM melindungi isi pesan dengan passphrase. Simpan passphrase secara terpisah dari paket terenkripsi.'};
 
-const SECRET_HISTORY_KEY='ai-motion-secret-history-v1';
-function readSecretHistory(){try{const value=JSON.parse(localStorage.getItem(SECRET_HISTORY_KEY)||'[]');return Array.isArray(value)?value:[];}catch{return [];}}
-function saveSecretHistory(type,title,input,output){
- try{const entries=readSecretHistory();entries.unshift({id:Date.now()+'-'+Math.random().toString(36).slice(2,7),type,title,input,output,createdAt:new Date().toISOString()});localStorage.setItem(SECRET_HISTORY_KEY,JSON.stringify(entries.slice(0,30)));renderSecretHistory();}
- catch{const box=document.querySelector('#historyList');if(box)box.innerHTML='<p class="activity-hint">Penyimpanan browser penuh atau tidak tersedia. Hasil tetap dapat diunduh.</p>';}
-}
-function renderSecretHistory(){
- const list=document.querySelector('#historyList');if(!list)return;const entries=readSecretHistory();
- if(!entries.length){list.innerHTML='<p class="activity-hint">Belum ada riwayat. Setelah kamu menggunakan Encoding, QR, atau AES, hasilnya akan muncul di sini.</p>';return;}
- list.innerHTML=entries.map((item,index)=>'<article class="history-item"><div class="history-item-head"><b>'+escapeHistoryText(item.title)+'</b><time>'+new Date(item.createdAt).toLocaleString('id-ID')+'</time></div><p>'+escapeHistoryText((item.output||'').slice(0,150))+(item.output?.length>150?'…':'')+'</p><div class="actions"><button class="btn history-use" data-history-index="'+index+'">Gunakan hasil</button><button class="btn history-delete" data-history-index="'+index+'">Hapus</button></div></article>').join('');
-}
-function escapeHistoryText(value){return String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));}
-document.querySelector('#historyRefresh').addEventListener('click',renderSecretHistory);
-document.querySelector('#historyClear').addEventListener('click',()=>{if(confirm('Hapus seluruh riwayat yang tersimpan di browser ini?')){localStorage.removeItem(SECRET_HISTORY_KEY);renderSecretHistory();}});
-document.querySelector('#historyList').addEventListener('click',event=>{
- const button=event.target.closest('button[data-history-index]');if(!button)return;const entries=readSecretHistory(),index=Number(button.dataset.historyIndex),item=entries[index];if(!item)return;
- if(button.classList.contains('history-delete')){entries.splice(index,1);localStorage.setItem(SECRET_HISTORY_KEY,JSON.stringify(entries));renderSecretHistory();return;}
- if(item.type==='encoding'){selectSecretTool('encoding');document.querySelector('#secretInput').value=item.output;document.querySelector('#secretMode').value='decode';document.querySelector('#secretFormat').value=item.format||'binary';document.querySelector('#secretOutput').value='';document.querySelector('#secretStatus').textContent='Hasil riwayat dimasukkan. Tekan Ubah sekarang untuk membaca kembali.';}
- else if(item.type==='aes'){selectSecretTool('aes');document.querySelector('#aesInput').value=item.output;document.querySelector('#aesMode').value=item.mode==='encrypt'?'decrypt':'encrypt';updateAesUI();document.querySelector('#aesStatus').textContent='Paket/hasil riwayat dimasukkan. Masukkan passphrase jika diperlukan.';}
- else{selectSecretTool('qr');document.querySelector('#qrInput').value=item.output;document.querySelector('#qrMode').value=item.mode||'text';updateQrMode();document.querySelector('#qrStatus').textContent='Isi riwayat dimasukkan. Tekan Buat kode QR untuk membuat ulang.';}
-});
+// Privacy-first: remove any legacy local history from earlier versions.
+try{localStorage.removeItem('ai-motion-secret-history-v1');}catch{}
 function selectSecretTool(tool){
  document.querySelectorAll('.secret-tool-tab').forEach(button=>{const active=button.dataset.tool===tool;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
  document.querySelectorAll('.secret-tool-panel').forEach(panel=>panel.classList.toggle('active',panel.id==='secretTool'+tool.charAt(0).toUpperCase()+tool.slice(1)));
