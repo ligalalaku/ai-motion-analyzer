@@ -1,6 +1,7 @@
 import './style.css';
 import QRCode from 'qrcode';
 import * as exifr from 'exifr';
+import markFrameAssetUrl from '../bingkai-a1.webp';
 import { FilesetResolver, PoseLandmarker, ObjectDetector } from '@mediapipe/tasks-vision';
 
 const app = document.querySelector('#app');
@@ -270,15 +271,16 @@ let markingImage=null,markingUrl=null,markCameraStream=null,markFrameReady=false
 const markCanvas=document.querySelector('#markPhotoCanvas'),markCtx=markCanvas.getContext('2d');
 const markCameraPanel=document.querySelector('#markCameraPanel'),markCameraVideo=document.querySelector('#markCameraVideo'),markCameraFrame=document.querySelector('#markCameraFrame');
 const markFrameImage=new Image(),markFrameCanvas=document.createElement('canvas'),markFrameCtx=markFrameCanvas.getContext('2d');
-const MARK_FRAME_URL=import.meta.env.BASE_URL+'bingkai-a1.webp';
+const MARK_FRAME_URL=markFrameAssetUrl;
 markFrameImage.onload=()=>{markFrameCanvas.width=markFrameImage.naturalWidth;markFrameCanvas.height=markFrameImage.naturalHeight;markFrameCtx.drawImage(markFrameImage,0,0);const fw=markFrameCanvas.width,fh=markFrameCanvas.height;markFrameCtx.clearRect(Math.round(fw*.044),Math.round(fh*.095),Math.round(fw*.912),Math.round(fh*.712));markFrameReady=true;markCameraFrame.src=markFrameCanvas.toDataURL('image/png');if(markingImage)drawMarkedPhoto();};
-markFrameImage.onerror=()=>document.querySelector('#markStatus').textContent='Bingkai bingkai-a1.webp tidak dapat dimuat. Periksa file di repository.';
+markFrameImage.onerror=()=>{markFrameReady=false;document.querySelector('#markStatus').textContent='Bingkai gagal dimuat dari aset aplikasi. Muat ulang halaman atau periksa koneksi.';};
 markFrameImage.src=MARK_FRAME_URL;
 function closeMarkCamera(){if(markCameraStream){markCameraStream.getTracks().forEach(track=>track.stop());markCameraStream=null;}markCameraVideo.srcObject=null;markCameraPanel.hidden=true;}
 function markLocalDate(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
 function drawCover(ctx,img,x,y,w,h){const sw=img.videoWidth||img.naturalWidth||img.width,sh=img.videoHeight||img.naturalHeight||img.height,sr=sw/sh,dr=w/h;let sx=0,sy=0,sw2=sw,sh2=sh;if(sr>dr){sw2=sh*dr;sx=(sw-sw2)/2;}else{sh2=sw/dr;sy=(sh-sh2)/2;}ctx.drawImage(img,sx,sy,sw2,sh2,x,y,w,h);}
 function drawMarkedPhoto(){
- if(!markingImage||!markFrameReady)return;
+ if(!markingImage)return;
+ if(!markFrameReady){document.querySelector('#markPhotoEmpty').hidden=false;document.querySelector('#markStatus').textContent='Foto sudah diproses, tetapi bingkai belum siap dimuat.';return;}
  const fw=markFrameCanvas.width,fh=markFrameCanvas.height;markCanvas.width=fw;markCanvas.height=fh;markCtx.clearRect(0,0,fw,fh);
  const px=Math.round(fw*.044),py=Math.round(fh*.095),pw=Math.round(fw*.912),ph=Math.round(fh*.712);
  drawCover(markCtx,markingImage,px,py,pw,ph);markCtx.drawImage(markFrameCanvas,0,0);
@@ -313,7 +315,7 @@ document.querySelector('#markCloseCamera').addEventListener('click',closeMarkCam
 document.querySelector('#markCapture').addEventListener('click',()=>{
  if(!markCameraVideo.videoWidth){document.querySelector('#markStatus').textContent='Kamera belum siap. Coba beberapa saat lagi.';return;}
  const shot=document.createElement('canvas');const pw=Math.round(markFrameCanvas.width*.912),ph=Math.round(markFrameCanvas.height*.712);shot.width=pw;shot.height=ph;const sc=shot.getContext('2d');drawCover(sc,markCameraVideo,0,0,pw,ph);
- shot.toBlob(blob=>{if(!blob){document.querySelector('#markStatus').textContent='Gagal mengambil foto dari kamera.';return;}if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(blob);const img=new Image();img.onload=()=>{markingImage=img;document.querySelector('#markPhotoName').textContent='Foto kamera baru';document.querySelector('#markDate').value=markLocalDate(new Date());document.querySelector('#markCoords').value='';drawMarkedPhoto();document.querySelector('#markStatus').textContent='Foto berhasil diambil. Bingkai 9:16 diterapkan. Isi lokasi dan petugas sebelum mengunduh.';closeMarkCamera();};img.onerror=()=>document.querySelector('#markStatus').textContent='Foto hasil kamera gagal dimuat.';img.src=markingUrl;},'image/jpeg',.95);
+ shot.toBlob(blob=>{if(!blob){document.querySelector('#markStatus').textContent='Gagal mengambil foto dari kamera.';return;}if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(blob);const img=new Image();img.onload=()=>{markingImage=img;document.querySelector('#markPhotoName').textContent='Foto kamera baru';document.querySelector('#markDate').value=markLocalDate(new Date());document.querySelector('#markCoords').value='';document.querySelector('#markPhotoEmpty').hidden=false;drawMarkedPhoto();document.querySelector('#markStatus').textContent=markFrameReady?'Foto berhasil diambil dan bingkai 9:16 diterapkan. Isi lokasi dan petugas sebelum mengunduh.':'Foto berhasil diambil. Menunggu bingkai dimuat.';closeMarkCamera();};img.onerror=()=>document.querySelector('#markStatus').textContent='Foto hasil kamera gagal dimuat.';img.src=markingUrl;},'image/jpeg',.95);
 });
 document.querySelector('#markPhotoFile').addEventListener('change',async e=>{
  const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){document.querySelector('#markStatus').textContent='Pilih gambar yang valid.';return;}if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(file);const img=new Image();
