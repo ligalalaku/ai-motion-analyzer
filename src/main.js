@@ -1,12 +1,13 @@
 import './style.css';
 import QRCode from 'qrcode';
+import * as exifr from 'exifr';
 import { FilesetResolver, PoseLandmarker, ObjectDetector } from '@mediapipe/tasks-vision';
 
 const app = document.querySelector('#app');
 app.innerHTML = `
 <div class="shell" data-active-view="secret">
   <header><div class="brand"><div class="logo">M</div><div><h1>AI Motion Analyzer</h1><div class="sub">Video analysis · Private messages</div></div></div><div class="header-tools"><div class="pill">LOCAL VIDEO PROCESSING</div></div></header>
-  <nav class="app-switcher" aria-label="Pilih aplikasi"><button class="app-switch" id="motionMenuBtn" type="button"><span>◉</span><b>AI MOTION</b><small>Analisis video</small></button><button class="app-switch active" id="secretMenuBtn" type="button" aria-current="page"><span>✦</span><b>SECRET MESSAGES</b><small>Kode dan pesan</small></button></nav>
+  <nav class="app-switcher" aria-label="Pilih aplikasi"><button class="app-switch" id="motionMenuBtn" type="button"><span>◉</span><b>AI MOTION</b><small>Analisis video</small></button><button class="app-switch active" id="secretMenuBtn" type="button" aria-current="page"><span>✦</span><b>SECRET MESSAGES</b><small>Kode dan pesan</small></button><button class="app-switch" id="photoMenuBtn" type="button"><span>▧</span><b>PHOTO MARKING</b><small>Foto bertanda lokasi</small></button></nav>
   <div class="layout">
 
     <section class="activity-panel secret-panel" id="secretMessages">
@@ -62,6 +63,23 @@ app.innerHTML = `
       </section>
 
     </section>
+    <section class="photo-marking-panel" id="photoMarking">
+<div class="photo-heading"><div><span class="photo-kicker">PHOTO MARKING STUDIO</span><h2>PHOTO MARKING</h2><p>Tambahkan tanggal, waktu, lokasi, dan nama pada foto.</p></div><span class="photo-status">LOCAL EDIT</span></div>
+<div class="photo-upload"><label class="btn primary" for="markPhotoFile">Pilih foto</label><input id="markPhotoFile" type="file" accept="image/*"><span id="markPhotoName">Belum ada foto dipilih</span></div>
+<div class="photo-preview-wrap"><canvas id="markPhotoCanvas"></canvas><div id="markPhotoEmpty">▧<b>Pratinjau foto</b><span>Pilih foto dari galeri untuk memulai.</span></div></div>
+<div class="photo-controls">
+<label>Nama / identitas<input id="markName" maxlength="50" placeholder="Masukkan nama Anda"></label>
+<label>Keterangan lokasi<input id="markPlace" maxlength="80" placeholder="Nama tempat (opsional)"></label>
+<label>Tanggal & waktu<input id="markDate" type="datetime-local"></label>
+<label>Koordinat GPS<input id="markCoords" placeholder="Belum tersedia" readonly></label>
+<div class="photo-actions"><button class="btn" id="markGps">Ambil lokasi GPS</button><button class="btn" id="markNow">Gunakan waktu sekarang</button></div>
+<label>Posisi<select id="markPosition"><option value="bottom-left">Bawah kiri</option><option value="bottom-right">Bawah kanan</option><option value="top-left">Atas kiri</option><option value="top-right">Atas kanan</option></select></label>
+<label>Gaya<select id="markStyle"><option value="blue">Biru tegas</option><option value="dark">Gelap transparan</option><option value="light">Putih minimalis</option></select></label>
+</div>
+<div class="photo-actions"><button class="btn primary" id="markDownload" disabled>Unduh foto bertanda</button><button class="btn" id="markReset">Reset</button></div>
+<p class="photo-disclaimer">GPS perangkat menunjukkan lokasi saat tombol ditekan, bukan bukti lokasi pengambilan foto. Jika tersedia, tanggal dan koordinat EXIF asli akan digunakan.</p>
+<div id="markStatus" class="activity-hint" aria-live="polite">Pilih foto untuk memulai.</div>
+</section>
     <section class="panel">
       <h2>Video analysis</h2>
       <div class="stage" id="stage">
@@ -128,14 +146,13 @@ async function processSecretMessage(){
 const appShell=document.querySelector('.shell');
 function switchAppView(view){
  appShell.dataset.activeView=view;
- const motionButton=document.querySelector('#motionMenuBtn'),secretButton=document.querySelector('#secretMenuBtn');
- motionButton.classList.toggle('active',view==='motion');secretButton.classList.toggle('active',view==='secret');
- if(view==='motion'){motionButton.setAttribute('aria-current','page');secretButton.removeAttribute('aria-current');}
- else{secretButton.setAttribute('aria-current','page');motionButton.removeAttribute('aria-current');}
+ const buttons={motion:document.querySelector('#motionMenuBtn'),secret:document.querySelector('#secretMenuBtn'),photo:document.querySelector('#photoMenuBtn')};
+ Object.entries(buttons).forEach(([key,button])=>{button.classList.toggle('active',key===view);if(key===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
  window.scrollTo({top:0,behavior:'smooth'});
 }
 document.querySelector('#motionMenuBtn').addEventListener('click',()=>switchAppView('motion'));
 document.querySelector('#secretMenuBtn').addEventListener('click',()=>switchAppView('secret'));
+document.querySelector('#photoMenuBtn').addEventListener('click',()=>switchAppView('photo'));
 document.querySelector('#secretConvert').addEventListener('click',processSecretMessage);
 function updateSecretModeUI(){
  const decoding=document.querySelector('#secretMode').value==='decode';
@@ -244,6 +261,40 @@ function selectSecretTool(tool){
 }
 document.querySelectorAll('.secret-tool-tab').forEach(button=>button.addEventListener('click',()=>selectSecretTool(button.dataset.tool)));
 selectSecretTool('encoding');
+
+
+/* Photo Marking */
+let markingImage=null,markingUrl=null;
+const markCanvas=document.querySelector('#markPhotoCanvas'),markCtx=markCanvas.getContext('2d');
+function markLocalDate(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
+function drawMarkedPhoto(){
+ if(!markingImage)return;
+ const w=markingImage.naturalWidth,h=markingImage.naturalHeight;markCanvas.width=w;markCanvas.height=h;markCtx.drawImage(markingImage,0,0,w,h);
+ const name=document.querySelector('#markName').value.trim()||'PHOTO MARKING',place=document.querySelector('#markPlace').value.trim(),coords=document.querySelector('#markCoords').value.trim(),date=new Date(document.querySelector('#markDate').value||Date.now());
+ const day=new Intl.DateTimeFormat('id-ID',{weekday:'long',day:'2-digit',month:'2-digit',year:'numeric'}).format(date),time=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false}).format(date);
+ const lines=[name,time+'  |  '+day,place,coords].filter(Boolean),font=Math.max(16,Math.round(Math.min(w,h)*.034)),pad=font*.8,lineH=font*1.4;
+ markCtx.font='600 '+font+'px Arial';const bw=Math.min(w-pad*2,Math.max(...lines.map(t=>markCtx.measureText(t).width))+pad*2),bh=lines.length*lineH+pad;
+ const pos=document.querySelector('#markPosition').value,x=pos.endsWith('left')?pad:w-bw-pad,y=pos.startsWith('top')?pad:h-bh-pad,style=document.querySelector('#markStyle').value;
+ markCtx.fillStyle=style==='blue'?'rgba(35,91,245,.92)':style==='light'?'rgba(255,255,255,.9)':'rgba(5,12,20,.8)';markCtx.fillRect(x,y,bw,bh);
+ markCtx.fillStyle=style==='light'?'#142033':'#fff';markCtx.textBaseline='top';
+ lines.forEach((line,i)=>{markCtx.font=(i===0?'700 ':'500 ')+font+'px Arial';markCtx.fillText(line,x+pad/2,y+pad/2+i*lineH,bw-pad);});
+ document.querySelector('#markPhotoEmpty').hidden=true;document.querySelector('#markDownload').disabled=false;
+}
+document.querySelector('#markPhotoFile').addEventListener('change',async e=>{
+ const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){document.querySelector('#markStatus').textContent='Pilih gambar yang valid.';return;}
+ if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(file);const img=new Image();
+ img.onload=async()=>{markingImage=img;document.querySelector('#markPhotoName').textContent=file.name;let gps=null,exif=null;
+ try{gps=await exifr.gps(file);exif=await exifr.parse(file,['DateTimeOriginal','CreateDate']);}catch{}
+ const dt=exif?.DateTimeOriginal||exif?.CreateDate;document.querySelector('#markDate').value=dt instanceof Date?markLocalDate(dt):markLocalDate(new Date());
+ document.querySelector('#markCoords').value=gps?.latitude!=null&&gps?.longitude!=null?gps.latitude.toFixed(6)+', '+gps.longitude.toFixed(6):'';
+ drawMarkedPhoto();document.querySelector('#markStatus').textContent=(gps?'GPS EXIF ditemukan. ':'GPS EXIF tidak ditemukan. ')+(dt?'Waktu EXIF ditemukan.':'Waktu saat ini digunakan.');
+ };img.onerror=()=>document.querySelector('#markStatus').textContent='Foto tidak dapat dibuka.';img.src=markingUrl;e.target.value='';
+});
+['markName','markPlace','markDate','markPosition','markStyle'].forEach(id=>document.querySelector('#'+id).addEventListener('input',drawMarkedPhoto));
+document.querySelector('#markGps').addEventListener('click',()=>{const status=document.querySelector('#markStatus');if(!navigator.geolocation){status.textContent='GPS tidak didukung browser.';return;}status.textContent='Meminta izin lokasi…';navigator.geolocation.getCurrentPosition(p=>{document.querySelector('#markCoords').value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);drawMarkedPhoto();status.textContent='Lokasi perangkat berhasil diambil. Ini lokasi saat tombol ditekan.';},e=>status.textContent='Lokasi tidak tersedia: '+e.message,{enableHighAccuracy:true,timeout:12000,maximumAge:0});});
+document.querySelector('#markNow').addEventListener('click',()=>{document.querySelector('#markDate').value=markLocalDate(new Date());drawMarkedPhoto();});
+document.querySelector('#markDownload').addEventListener('click',()=>{if(!markingImage)return;markCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-marking-'+Date.now()+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/jpeg',.94);});
+document.querySelector('#markReset').addEventListener('click',()=>{markingImage=null;if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=null;markCanvas.width=markCanvas.height=0;document.querySelector('#markPhotoFile').value='';document.querySelector('#markPhotoName').textContent='Belum ada foto dipilih';document.querySelector('#markPhotoEmpty').hidden=false;document.querySelector('#markDownload').disabled=true;document.querySelector('#markStatus').textContent='Pratinjau dibersihkan.';});
 
 const video = document.querySelector('#video');
 const stage = document.querySelector('#stage');
