@@ -370,3 +370,7 @@ video{display:block;width:100%;height:100%;max-height:70vh;object-fit:contain;ba
 .photo-controls .photo-actions{grid-column:1/-1}
 .photo-disclaimer{margin:14px 0 0;padding:12px;border:1px solid #6a5734;border-radius:10px;background:#2a2418;color:#e0cfa7;font-size:11px;line-height:1.6}
 @media(max-width:600px){.photo-marking-panel{padding:13px}.photo-controls{grid-template-columns:1fr}.photo-heading{flex-direction:column}.photo-preview-wrap{min-height:170px}}
+
+.mark-camera{display:grid;gap:10px;margin:12px 0;padding:12px;border:1px solid #3d617d;border-radius:14px;background:#06111d}
+.mark-camera[hidden]{display:none}
+#markCameraVideo{display:block;width:100%;max-height:65vh;aspect-ratio:4/3;object-fit:contain;border-radius:10px;background:#000}
