@@ -146,7 +146,8 @@ async function processSecretMessage(){
 }
 const appShell=document.querySelector('.shell');
 function switchAppView(view){
- if(view!=='photo')closeMarkCamera();\n appShell.dataset.activeView=view;
+ if(view!=='photo')closeMarkCamera();
+ appShell.dataset.activeView=view;
  const buttons={motion:document.querySelector('#motionMenuBtn'),secret:document.querySelector('#secretMenuBtn'),photo:document.querySelector('#photoMenuBtn')};
  Object.entries(buttons).forEach(([key,button])=>{button.classList.toggle('active',key===view);if(key===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
  window.scrollTo({top:0,behavior:'smooth'});
