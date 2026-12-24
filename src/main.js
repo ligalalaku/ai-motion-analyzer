@@ -14,7 +14,7 @@ app.innerHTML = `
       </div>
       <div class="actions"><label class="btn primary" for="file">Pilih video</label><input id="file" type="file" accept="video/*"><button class="btn" id="analyze" disabled>Analisis gerakan</button><button class="btn" id="export" disabled>Ekspor CSV</button></div>
       <div class="status" id="status">Menunggu video.</div><section class="light-panel"><div class="light-head"><div><b>Kualitas pencahayaan</b><small id="lightStatus">Menunggu video untuk diperiksa</small></div><span id="lightBadge" class="light-badge">—</span></div><label class="light-toggle"><input type="checkbox" id="autoLight" checked> Tingkatkan pencahayaan otomatis saat analisis</label><div class="light-controls"><label>Kecerahan <output id="brightValue">115%</output><input id="brightness" type="range" min="100" max="180" value="115"></label><label>Kontras <output id="contrastValue">110%</output><input id="contrast" type="range" min="100" max="160" value="110"></label></div><p>Video asli tidak diubah. Penyesuaian hanya diterapkan pada pratinjau dan frame yang dianalisis; detail yang hilang karena gelap tidak dapat dipulihkan sepenuhnya.</p></section><section class="evidence-panel"><div class="evidence-title"><div><span class="report-kicker">INCIDENT REVIEW</span><h2>Peninjauan kejadian</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Catat bagian video yang perlu ditinjau. Penanda adalah observasi untuk pemeriksaan manusia, bukan kesimpulan tentang penyebab atau pelaku.</p><div class="evidence-meta"><div><small>Nama file</small><b id="evidenceFile">Belum ada video</b></div><div><small>SHA-256 video asli</small><b id="evidenceHash">Belum dihitung</b></div></div><label class="evidence-label">Jenis kejadian<select id="eventType"><option>Gerakan mendadak</option><option>Perubahan posisi / terjatuh (perlu verifikasi)</option><option>Interaksi dengan benda (perlu verifikasi)</option><option>Orang masuk / keluar area</option><option>Bagian video tidak terlihat jelas</option><option>Catatan umum</option></select></label><label class="evidence-label">Catatan pengamat<textarea id="eventNote" rows="2" placeholder="Tuliskan apa yang terlihat, tanpa menyimpulkan hal yang belum pasti..."></textarea></label><div class="actions"><button class="btn" id="addMarker" disabled>Tambahkan penanda pada waktu video</button><button class="btn" id="exportEvidence" disabled>Ekspor catatan peninjauan</button></div><div id="markerList" class="marker-list"><p class="report-empty">Belum ada penanda kejadian.</p></div><p class="evidence-footnote">Simpan file video asli secara terpisah. Hash membantu memeriksa apakah file berubah, tetapi tidak membuktikan keaslian sumber atau kebenaran suatu kejadian.</p></section><section class="light-panel age-panel"><b>Konteks kelompok usia (opsional)</b><small>Pilih hanya jika usia diketahui dari pengguna/wali. Aplikasi tidak menebak usia atau status anak dari penampilan.</small><select id="ageContext"><option value="Tidak diketahui">Tidak diketahui</option><option value="Anak-anak (di bawah 13 tahun)">Anak-anak (di bawah 13 tahun)</option><option value="Remaja (13–17 tahun)">Remaja (13–17 tahun)</option><option value="Dewasa (18 tahun ke atas)">Dewasa (18 tahun ke atas)</option></select></section>
-      <section class="report-panel" id="reportPanel"><div class="report-heading"><div><span class="report-kicker">AI ACTIVITY REPORT</span><h2>Laporan hasil analisis</h2></div><button class="btn" id="reportDownload" disabled>Unduh laporan</button></div><div id="reportContent" class="report-content"><p class="report-empty">Laporan akan dibuat setelah video selesai dianalisis.</p></div></section><section class="object-panel"><div class="evidence-title"><div><span class="report-kicker">OBJECT RECOGNITION</span><h2>Objek yang terlihat</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Mendeteksi kategori objek umum yang terlihat di frame. Deteksi tidak membuktikan kepemilikan, kontak, atau tindakan terhadap objek.</p><div id="objectSummary" class="object-summary"><p class="report-empty">Objek akan ditampilkan setelah analisis.</p></div><div id="objectEvents" class="object-events"></div><div class="track-heading">Riwayat lintasan objek</div><div id="trackSummary" class="track-summary"><p class="report-empty">Lintasan objek akan muncul setelah analisis.</p></div><div class="track-heading">Kedekatan tangan dengan objek (indikasi)</div><div id="proximitySummary" class="track-summary"><p class="report-empty">Indikasi kedekatan akan muncul setelah analisis.</p></div></section><section class="signal-panel"><div class="evidence-title"><div><span class="report-kicker">AUTOMATIC REVIEW</span><h2>Sinyal gerakan untuk ditinjau</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Sistem menandai perubahan pose yang cukup besar agar dapat diperiksa. Penanda bukan bukti jatuh, kekerasan, kecelakaan, atau penyebab kejadian.</p><div id="signalList"><p class="report-empty">Sinyal akan muncul setelah analisis gerakan.</p></div></section><section class="activity-panel"><h2>Deteksi aktivitas awal</h2><div id="activitySummary" class="activity-summary">Analisis video untuk melihat perkiraan aktivitas.</div><div id="activityTimeline" class="activity-timeline"></div><p class="activity-hint">Label aktivitas saat ini berbasis aturan gerakan tubuh dan masih berupa perkiraan. Interaksi dengan benda belum dapat dipastikan hanya dari pose tubuh.</p></section><section class="activity-panel"><h2>Garis waktu gabungan</h2><p class="activity-hint">Menggabungkan aktivitas pose, deteksi objek, indikasi kedekatan, sinyal otomatis, dan penanda pengamat berdasarkan waktu video.</p><div id="unifiedTimeline" class="activity-timeline"><p class="report-empty">Garis waktu akan dibuat setelah analisis.</p></div></section><section class="activity-panel replay-panel"><h2>Putar ulang sekitar kejadian</h2><p class="activity-hint">Pilih kejadian pada garis waktu, lalu putar bagian video sebelum dan sesudahnya.</p><div class="compare-controls"><label>Sebelum (detik)<input id="replayBefore" type="number" min="0" max="60" step="1" value="5"></label><label>Sesudah (detik)<input id="replayAfter" type="number" min="1" max="60" step="1" value="5"></label><button class="btn" id="replayEvent" disabled>Putar ulang kejadian</button></div><div id="replayStatus" class="activity-hint">Pilih kejadian pada garis waktu terlebih dahulu.</div></section><section class="activity-panel compare-panel"><h2>Perbandingan dua cuplikan</h2><p class="activity-hint">Pilih dua waktu dari video yang sama untuk membandingkan frame asli secara berdampingan.</p><div class="compare-controls"><label>Cuplikan A (detik)<input id="compareTimeA" type="number" min="0" step="0.1" value="0"></label><label>Cuplikan B (detik)<input id="compareTimeB" type="number" min="0" step="0.1" value="2"></label><button class="btn" id="compareFrames" disabled>Bandingkan frame</button></div><div id="compareStatus" class="activity-hint">Pilih video terlebih dahulu.</div><div id="compareResult" class="compare-result"><div class="compare-card"><b>Cuplikan A</b><span>Belum diambil</span></div><div class="compare-card"><b>Cuplikan B</b><span>Belum diambil</span></div></div></section><div class="table-wrap"><table><thead><tr><th>Waktu (detik)</th><th>Siku kiri</th><th>Siku kanan</th><th>Lutut kiri</th><th>Lutut kanan</th></tr></thead><tbody id="rows"><tr><td colspan="5">Belum ada data analisis.</td></tr></tbody></table></div>
+      <section class="report-panel" id="reportPanel"><div class="report-heading"><div><span class="report-kicker">AI ACTIVITY REPORT</span><h2>Laporan hasil analisis</h2></div><button class="btn" id="reportDownload" disabled>Unduh laporan</button></div><div id="reportContent" class="report-content"><p class="report-empty">Laporan akan dibuat setelah video selesai dianalisis.</p></div></section><section class="object-panel"><div class="evidence-title"><div><span class="report-kicker">OBJECT RECOGNITION</span><h2>Objek yang terlihat</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Mendeteksi kategori objek umum yang terlihat di frame. Deteksi tidak membuktikan kepemilikan, kontak, atau tindakan terhadap objek.</p><div id="objectSummary" class="object-summary"><p class="report-empty">Objek akan ditampilkan setelah analisis.</p></div><div id="objectEvents" class="object-events"></div><div class="track-heading">Riwayat lintasan objek</div><div id="trackSummary" class="track-summary"><p class="report-empty">Lintasan objek akan muncul setelah analisis.</p></div><div class="track-heading">Kedekatan tangan dengan objek (indikasi)</div><div id="proximitySummary" class="track-summary"><p class="report-empty">Indikasi kedekatan akan muncul setelah analisis.</p></div></section><section class="signal-panel"><div class="evidence-title"><div><span class="report-kicker">AUTOMATIC REVIEW</span><h2>Sinyal gerakan untuk ditinjau</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Sistem menandai perubahan pose yang cukup besar agar dapat diperiksa. Penanda bukan bukti jatuh, kekerasan, kecelakaan, atau penyebab kejadian.</p><div id="signalList"><p class="report-empty">Sinyal akan muncul setelah analisis gerakan.</p></div></section><section class="activity-panel"><h2>Deteksi aktivitas awal</h2><div id="activitySummary" class="activity-summary">Analisis video untuk melihat perkiraan aktivitas.</div><div id="activityTimeline" class="activity-timeline"></div><p class="activity-hint">Label aktivitas saat ini berbasis aturan gerakan tubuh dan masih berupa perkiraan. Interaksi dengan benda belum dapat dipastikan hanya dari pose tubuh.</p></section><section class="activity-panel"><h2>Garis waktu gabungan</h2><p class="activity-hint">Menggabungkan aktivitas pose, deteksi objek, indikasi kedekatan, sinyal otomatis, dan penanda pengamat berdasarkan waktu video.</p><div id="unifiedTimeline" class="activity-timeline"><p class="report-empty">Garis waktu akan dibuat setelah analisis.</p></div></section><section class="activity-panel replay-panel"><h2>Putar ulang sekitar kejadian</h2><p class="activity-hint">Pilih kejadian pada garis waktu, lalu putar bagian video sebelum dan sesudahnya.</p><div class="compare-controls"><label>Sebelum (detik)<input id="replayBefore" type="number" min="0" max="60" step="1" value="5"></label><label>Sesudah (detik)<input id="replayAfter" type="number" min="1" max="60" step="1" value="5"></label><button class="btn" id="replayEvent" disabled>Putar ulang kejadian</button></div><button class="btn" id="exportEventClip" disabled>Ekspor klip video</button><div id="replayStatus" class="activity-hint">Pilih kejadian pada garis waktu terlebih dahulu.</div></section><section class="activity-panel compare-panel"><h2>Perbandingan dua cuplikan</h2><p class="activity-hint">Pilih dua waktu dari video yang sama untuk membandingkan frame asli secara berdampingan.</p><div class="compare-controls"><label>Cuplikan A (detik)<input id="compareTimeA" type="number" min="0" step="0.1" value="0"></label><label>Cuplikan B (detik)<input id="compareTimeB" type="number" min="0" step="0.1" value="2"></label><button class="btn" id="compareFrames" disabled>Bandingkan frame</button></div><div id="compareStatus" class="activity-hint">Pilih video terlebih dahulu.</div><div id="compareResult" class="compare-result"><div class="compare-card"><b>Cuplikan A</b><span>Belum diambil</span></div><div class="compare-card"><b>Cuplikan B</b><span>Belum diambil</span></div></div></section><div class="table-wrap"><table><thead><tr><th>Waktu (detik)</th><th>Siku kiri</th><th>Siku kanan</th><th>Lutut kiri</th><th>Lutut kanan</th></tr></thead><tbody id="rows"><tr><td colspan="5">Belum ada data analisis.</td></tr></tbody></table></div>
     </section>
     <aside class="panel">
       <h2>Ringkasan gerakan</h2>
@@ -272,7 +272,7 @@ function renderUnifiedTimeline(){
   target.querySelectorAll('.timeline-jump').forEach(button=>button.addEventListener('click',async()=>{
     const time=Number(button.dataset.time);
     if(!Number.isFinite(time)||!video.src)return;
-    selectedEventTime=time;document.querySelector('#replayEvent').disabled=false;document.querySelector('#replayStatus').textContent='Kejadian terpilih pada '+fmt(time)+'. Siap diputar ulang.';
+    selectedEventTime=time;document.querySelector('#replayEvent').disabled=false;document.querySelector('#exportEventClip').disabled=false;document.querySelector('#replayStatus').textContent='Kejadian terpilih pada '+fmt(time)+'. Siap diputar ulang.';
     try{
       video.pause();
       await seekTo(Math.min(Math.max(0,time),Math.max(0,video.duration-.05)));
@@ -282,6 +282,75 @@ function renderUnifiedTimeline(){
     }catch(error){statusEl.textContent='Tidak dapat berpindah ke waktu tersebut: '+error.message;}
   }));
 }
+
+document.querySelector('#exportEventClip').addEventListener('click',async()=>{
+  const exportButton=document.querySelector('#exportEventClip');
+  const status=document.querySelector('#replayStatus');
+  if(selectedEventTime===null||!video.src)return;
+  const before=Number(document.querySelector('#replayBefore').value);
+  const after=Number(document.querySelector('#replayAfter').value);
+  if(!Number.isFinite(before)||!Number.isFinite(after)||before<0||after<1||before>60||after>60){
+    status.textContent='Rentang sebelum harus 0–60 detik dan sesudah 1–60 detik.';return;
+  }
+  const start=Math.max(0,selectedEventTime-before);
+  const end=Math.min(video.duration,selectedEventTime+after);
+  if(end<=start){status.textContent='Rentang ekspor tidak valid.';return;}
+  const capture=video.captureStream||video.mozCaptureStream;
+  if(!capture||!window.MediaRecorder){
+    status.textContent='Browser ini belum mendukung ekspor klip langsung. Gunakan Chrome Android versi terbaru atau browser desktop yang mendukung MediaRecorder.';
+    return;
+  }
+  const mimeCandidates=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+  const mimeType=mimeCandidates.find(type=>MediaRecorder.isTypeSupported(type));
+  if(!mimeType){status.textContent='Format rekaman video tidak didukung browser ini.';return;}
+  let stream=null,recorder=null,stopTimer=null;
+  const chunks=[];
+  exportButton.disabled=true;
+  exportButton.textContent='Merekam klip…';
+  try{
+    video.pause();replayEndTime=null;
+    await seekTo(start);
+    stream=capture.call(video);
+    if(!stream.getVideoTracks().length)throw new Error('Aliran video tidak tersedia.');
+    recorder=new MediaRecorder(stream,{mimeType});
+    recorder.ondataavailable=event=>{if(event.data&&event.data.size)chunks.push(event.data);};
+    const finished=new Promise((resolve,reject)=>{
+      recorder.onerror=event=>reject(event.error||new Error('Perekaman gagal.'));
+      recorder.onstop=resolve;
+    });
+    recorder.start(250);
+    await video.play();
+    status.textContent='Merekam cuplikan '+fmt(start)+' sampai '+fmt(end)+'… jangan pindah halaman atau menutup video.';
+    const stopAtEnd=()=>{
+      if(video.currentTime>=end&&recorder&&recorder.state!=='inactive'){
+        video.pause();
+        recorder.stop();
+      }
+    };
+    video.addEventListener('timeupdate',stopAtEnd);
+    stopTimer=setTimeout(()=>{if(recorder&&recorder.state!=='inactive'){video.pause();recorder.stop();}},Math.max(1500,(end-start)*1000+5000));
+    await finished;
+    video.removeEventListener('timeupdate',stopAtEnd);
+    clearTimeout(stopTimer);stopTimer=null;
+    const blob=new Blob(chunks,{type:mimeType});
+    if(!blob.size)throw new Error('File klip kosong. Coba ulangi ekspor.');
+    const url=URL.createObjectURL(blob);
+    const link=document.createElement('a');
+    link.href=url;
+    link.download='cuplikan-kejadian-'+start.toFixed(1).replace('.','_')+'-'+end.toFixed(1).replace('.','_')+'.webm';
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    status.textContent='Klip berhasil dibuat ('+(blob.size/1024/1024).toFixed(2)+' MB). Format WebM; kualitas dikodekan ulang oleh browser.';
+  }catch(error){
+    status.textContent='Ekspor klip gagal: '+error.message;
+  }finally{
+    if(stopTimer)clearTimeout(stopTimer);
+    if(recorder&&recorder.state!=='inactive'){try{recorder.stop();}catch{}}
+    if(stream)stream.getTracks().forEach(track=>track.stop());
+    exportButton.disabled=selectedEventTime===null;
+    exportButton.textContent='Ekspor klip video';
+  }
+});
 document.querySelector('#replayEvent').addEventListener('click',async()=>{
   if(selectedEventTime===null||!video.src)return;
   const before=Number(document.querySelector('#replayBefore').value);
@@ -389,7 +458,7 @@ document.querySelector('#exportEvidence').addEventListener('click',()=>{
 document.querySelector('#file').addEventListener('change',async event=>{
   const file=event.target.files?.[0]; if(!file) return;
   objectObservations=[];objectTracks=[];trackEvents=[];proximityObservations=[];document.querySelector('#trackSummary').innerHTML='<p class="report-empty">Menunggu analisis video.</p>';document.querySelector('#objectSummary').innerHTML='<p class="report-empty">Menunggu analisis video.</p>';document.querySelector('#objectEvents').innerHTML='';
-  originalFile=file; originalHash=null; eventMarkers=[]; selectedEventTime=null;replayEndTime=null;document.querySelector('#replayEvent').disabled=true;document.querySelector('#replayStatus').textContent='Pilih kejadian pada garis waktu terlebih dahulu.';renderMarkers();
+  originalFile=file; originalHash=null; eventMarkers=[]; selectedEventTime=null;replayEndTime=null;document.querySelector('#replayEvent').disabled=true;document.querySelector('#exportEventClip').disabled=true;document.querySelector('#replayStatus').textContent='Pilih kejadian pada garis waktu terlebih dahulu.';renderMarkers();
   document.querySelector('#evidenceFile').textContent=file.name;
   document.querySelector('#evidenceHash').textContent='Menghitung…';
   document.querySelector('#addMarker').disabled=false; document.querySelector('#exportEvidence').disabled=false;
