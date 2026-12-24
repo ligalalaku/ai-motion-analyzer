@@ -331,6 +331,10 @@ document.querySelector('#markSaveOpenCamera').addEventListener('click',()=>{
  document.querySelector('#markDate').value=markLocalDate(new Date());document.querySelector('#markStatus').textContent='Data laporan disimpan di perangkat. Membuka kamera…';
  document.querySelector('#markOpenCamera').click();
 });
+try{
+ const saved=JSON.parse(localStorage.getItem('photo-marking-current-report-v1')||'null');
+ if(saved){document.querySelector('#markName').value=saved.name||'';document.querySelector('#markActivity').value=saved.activity||'WBP Tamping Kebersihan';document.querySelector('#markCount').value=saved.count||1;markReportStatus=saved.status==='masuk'?'masuk':'keluar';}
+}catch{}
 pmUpdateReport();
 function updateMarkLiveOverlay(){
  const now=new Date(),fmt=new Intl.DateTimeFormat('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'}),tf=new Intl.DateTimeFormat('id-ID',{hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
