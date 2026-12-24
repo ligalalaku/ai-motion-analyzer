@@ -405,3 +405,12 @@ body.mark-camera-open .shell{filter:none}
 .mark-shutter span{width:52px;height:52px;border:2px solid #18243a;border-radius:50%;background:#fff}
 .mark-shutter:active{transform:scale(.94)}
 @media(min-width:700px){.mark-camera-stage{max-height:calc(100dvh - 140px)}}
+
+/* Live metadata printed inside the uploaded 9:16 camera frame */
+.mark-live-meta{position:absolute;inset:0;z-index:3;pointer-events:none;color:#fff;font-family:Arial,sans-serif;font-weight:700;text-shadow:0 1px 3px #000;letter-spacing:.01em}
+.mark-live-meta span{position:absolute;display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:clamp(7px,1.55vw,11px);line-height:1.15}
+#markLiveDate{left:11%;top:86.4%;width:19%}
+#markLiveTime{left:43%;top:86.4%;width:16%}
+#markLiveOfficer{left:70%;top:86.4%;width:23%}
+#markLivePlace{left:11%;top:95.1%;width:39%}
+#markLiveCoords{left:65%;top:95.1%;width:30%;font-size:clamp(6px,1.35vw,10px)}
