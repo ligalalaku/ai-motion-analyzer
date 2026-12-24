@@ -292,8 +292,9 @@ document.querySelector('#replayEvent').addEventListener('click',async()=>{
   const end=Math.min(video.duration,selectedEventTime+after);
   if(end<=start){status.textContent='Rentang pemutaran tidak valid.';return;}
   try{
-    video.pause();replayEndTime=end;
+    video.pause();replayEndTime=null;
     await seekTo(start);
+    replayEndTime=end;
     status.textContent='Memutar '+fmt(start)+' sampai '+fmt(end)+'. Pemutaran berhenti otomatis setelah rentang selesai.';
     await video.play();
     video.scrollIntoView({behavior:'smooth',block:'center'});
