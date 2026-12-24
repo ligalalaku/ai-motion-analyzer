@@ -259,7 +259,27 @@ function renderUnifiedTimeline(){
   eventMarkers.forEach(x=>events.push({time:x.time,type:'Penanda pengamat',detail:x.type+(x.note?' · '+x.note:'')}));
   events.sort((a,b)=>a.time-b.time);
   const target=document.querySelector('#unifiedTimeline');
-  target.innerHTML=events.length?events.map(x=>'<div class="timeline-row"><b>'+fmt(x.time)+' · '+x.type+'</b><span>'+x.detail+'</span></div>').join(''):'<p class="report-empty">Belum ada peristiwa yang dapat digabungkan.</p>';
+  target.replaceChildren();
+  if(!events.length){const empty=document.createElement('p');empty.className='report-empty';empty.textContent='Belum ada peristiwa yang dapat digabungkan.';target.append(empty);return;}
+  events.forEach((event,index)=>{
+    const button=document.createElement('button');
+    button.type='button';button.className='timeline-row timeline-jump';button.dataset.time=String(event.time);
+    button.setAttribute('aria-label','Putar video pada '+fmt(event.time)+', '+event.type);
+    const heading=document.createElement('b');heading.textContent=fmt(event.time)+' · '+event.type;
+    const detail=document.createElement('span');detail.textContent=event.detail;
+    button.append(heading,detail);target.append(button);
+  });
+  target.querySelectorAll('.timeline-jump').forEach(button=>button.addEventListener('click',async()=>{
+    const time=Number(button.dataset.time);
+    if(!Number.isFinite(time)||!video.src)return;
+    try{
+      video.pause();
+      await seekTo(Math.min(Math.max(0,time),Math.max(0,video.duration-.05)));
+      video.scrollIntoView({behavior:'smooth',block:'center'});
+      button.classList.add('timeline-selected');
+      target.querySelectorAll('.timeline-jump').forEach(other=>{if(other!==button)other.classList.remove('timeline-selected');});
+    }catch(error){statusEl.textContent='Tidak dapat berpindah ke waktu tersebut: '+error.message;}
+  }));
 }
 function seekTo(time) {
   if (Math.abs(video.currentTime-time)<0.025) return Promise.resolve();
