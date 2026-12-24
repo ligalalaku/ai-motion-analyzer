@@ -315,14 +315,39 @@ document.querySelector('#markCloseCamera').addEventListener('click',closeMarkCam
 document.querySelector('#markCapture').addEventListener('click',()=>{
  if(!markCameraVideo.videoWidth){document.querySelector('#markStatus').textContent='Kamera belum siap. Coba beberapa saat lagi.';return;}
  const shot=document.createElement('canvas');const pw=Math.round(markFrameCanvas.width*.912),ph=Math.round(markFrameCanvas.height*.712);shot.width=pw;shot.height=ph;const sc=shot.getContext('2d');drawCover(sc,markCameraVideo,0,0,pw,ph);
- shot.toBlob(blob=>{if(!blob){document.querySelector('#markStatus').textContent='Gagal mengambil foto dari kamera.';return;}if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(blob);const img=new Image();img.onload=()=>{markingImage=img;document.querySelector('#markPhotoName').textContent='Foto kamera baru';document.querySelector('#markDate').value=markLocalDate(new Date());document.querySelector('#markCoords').value='';document.querySelector('#markPhotoEmpty').hidden=false;drawMarkedPhoto();document.querySelector('#markStatus').textContent=markFrameReady?'Foto berhasil diambil dan bingkai 9:16 diterapkan. Isi lokasi dan petugas sebelum mengunduh.':'Foto berhasil diambil. Menunggu bingkai dimuat.';closeMarkCamera();};img.onerror=()=>document.querySelector('#markStatus').textContent='Foto hasil kamera gagal dimuat.';img.src=markingUrl;},'image/jpeg',.95);
+ shot.toBlob(blob=>{if(!blob){document.querySelector('#markStatus').textContent='Gagal mengambil foto dari kamera.';return;}if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(blob);const img=new Image();img.onload=()=>{markingImage=img;document.querySelector('#markPhotoName').textContent='Foto kamera baru';document.querySelector('#markDate').value=markLocalDate(new Date());document.querySelector('#markCoords').value='';document.querySelector('#markPhotoEmpty').hidden=false;drawMarkedPhoto();document.querySelector('#markStatus').textContent=markFrameReady?'Foto berhasil diambil dan bingkai 9:16 diterapkan. Mengambil lokasi GPS otomatis…':'Foto berhasil diambil. Menunggu bingkai dimuat.';closeMarkCamera();markGetLocation(true);};img.onerror=()=>document.querySelector('#markStatus').textContent='Foto hasil kamera gagal dimuat.';img.src=markingUrl;},'image/jpeg',.95);
 });
 document.querySelector('#markPhotoFile').addEventListener('change',async e=>{
  const file=e.target.files?.[0];if(!file)return;if(!file.type.startsWith('image/')){document.querySelector('#markStatus').textContent='Pilih gambar yang valid.';return;}if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(file);const img=new Image();
  img.onload=async()=>{markingImage=img;document.querySelector('#markPhotoName').textContent=file.name;let gps=null,exif=null;try{gps=await exifr.gps(file);exif=await exifr.parse(file,['DateTimeOriginal','CreateDate']);}catch{}const dt=exif?.DateTimeOriginal||exif?.CreateDate;document.querySelector('#markDate').value=dt instanceof Date?markLocalDate(dt):markLocalDate(new Date());document.querySelector('#markCoords').value=gps?.latitude!=null&&gps?.longitude!=null?gps.latitude.toFixed(6)+', '+gps.longitude.toFixed(6):'';drawMarkedPhoto();document.querySelector('#markStatus').textContent=(gps?'GPS EXIF ditemukan. ':'GPS EXIF tidak ditemukan. ')+(dt?'Waktu EXIF ditemukan.':'Waktu saat ini digunakan.')+' Bingkai potret 9:16 diterapkan.';};img.onerror=()=>document.querySelector('#markStatus').textContent='Foto tidak dapat dibuka.';img.src=markingUrl;e.target.value='';
 });
 ['markName','markPlace','markDate','markCoords'].forEach(id=>document.querySelector('#'+id).addEventListener('input',drawMarkedPhoto));
-document.querySelector('#markGps').addEventListener('click',()=>{const status=document.querySelector('#markStatus');if(!navigator.geolocation){status.textContent='GPS tidak didukung browser.';return;}status.textContent='Meminta izin lokasi…';navigator.geolocation.getCurrentPosition(p=>{document.querySelector('#markCoords').value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);drawMarkedPhoto();status.textContent='Lokasi perangkat berhasil diambil. Ini lokasi saat tombol ditekan.';},e=>status.textContent='Lokasi tidak tersedia: '+e.message,{enableHighAccuracy:true,timeout:12000,maximumAge:0});});
+async function markGetLocation(auto=false){
+ const status=document.querySelector('#markStatus'),placeInput=document.querySelector('#markPlace'),coordInput=document.querySelector('#markCoords');
+ if(!navigator.geolocation){status.textContent='GPS tidak didukung browser.';return;}
+ status.textContent=auto?'Mengambil lokasi GPS untuk foto…':'Meminta izin lokasi GPS…';
+ navigator.geolocation.getCurrentPosition(async p=>{
+  const lat=p.coords.latitude,lon=p.coords.longitude;
+  coordInput.value=lat.toFixed(6)+', '+lon.toFixed(6);drawMarkedPhoto();
+  status.textContent='Koordinat GPS berhasil diambil. Mencari nama daerah…';
+  try{
+   const url='https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon)+'&zoom=12&addressdetails=1';
+   const response=await fetch(url,{headers:{'Accept':'application/json'}});
+   if(!response.ok)throw new Error('Layanan peta tidak merespons');
+   const data=await response.json(),a=data.address||{};
+   const locality=a.city||a.town||a.village||a.municipality||a.suburb||a.county||'';
+   const region=a.state||a.province||'';
+   const country=a.country||'Indonesia',parts=[locality,region,country].filter(Boolean);
+   if(parts.length)placeInput.value=parts.join(', ');
+   drawMarkedPhoto();
+   status.textContent=parts.length?'Lokasi otomatis: '+parts.join(', ')+'. Koordinat GPS juga sudah terisi.':'Koordinat tersimpan, tetapi nama daerah tidak ditemukan. Isi lokasi secara manual.';
+  }catch(error){status.textContent='Koordinat GPS tersimpan, tetapi nama daerah otomatis gagal dimuat. Periksa internet atau isi lokasi manual.';}
+ },e=>{
+  const msg={1:'Izin lokasi ditolak. Izinkan akses lokasi di pengaturan situs Chrome.',2:'Sinyal GPS belum tersedia. Coba di area terbuka.',3:'Pengambilan GPS melewati batas waktu. Coba lagi.'};
+  status.textContent=msg[e.code]||'Lokasi tidak tersedia: '+e.message;
+ },{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+}
+document.querySelector('#markGps').addEventListener('click',()=>markGetLocation(false));
 document.querySelector('#markNow').addEventListener('click',()=>{document.querySelector('#markDate').value=markLocalDate(new Date());drawMarkedPhoto();});
 document.querySelector('#markDownload').addEventListener('click',()=>{if(!markingImage)return;markCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-marking-portrait-'+Date.now()+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/jpeg',.94);});
 document.querySelector('#markReset').addEventListener('click',()=>{closeMarkCamera();markingImage=null;if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=null;markCanvas.width=markCanvas.height=0;document.querySelector('#markPhotoFile').value='';document.querySelector('#markPhotoName').textContent='Belum ada foto dipilih';document.querySelector('#markPhotoEmpty').hidden=false;document.querySelector('#markDownload').disabled=true;document.querySelector('#markStatus').textContent='Pratinjau dibersihkan.';});
