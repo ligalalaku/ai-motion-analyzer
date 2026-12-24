@@ -14,7 +14,7 @@ app.innerHTML = `
       </div>
       <div class="actions"><label class="btn primary" for="file">Pilih video</label><input id="file" type="file" accept="video/*"><button class="btn" id="analyze" disabled>Analisis gerakan</button><button class="btn" id="export" disabled>Ekspor CSV</button></div>
       <div class="status" id="status">Menunggu video.</div><section class="light-panel"><div class="light-head"><div><b>Kualitas pencahayaan</b><small id="lightStatus">Menunggu video untuk diperiksa</small></div><span id="lightBadge" class="light-badge">—</span></div><label class="light-toggle"><input type="checkbox" id="autoLight" checked> Tingkatkan pencahayaan otomatis saat analisis</label><div class="light-controls"><label>Kecerahan <output id="brightValue">115%</output><input id="brightness" type="range" min="100" max="180" value="115"></label><label>Kontras <output id="contrastValue">110%</output><input id="contrast" type="range" min="100" max="160" value="110"></label></div><p>Video asli tidak diubah. Penyesuaian hanya diterapkan pada pratinjau dan frame yang dianalisis; detail yang hilang karena gelap tidak dapat dipulihkan sepenuhnya.</p></section><section class="evidence-panel"><div class="evidence-title"><div><span class="report-kicker">INCIDENT REVIEW</span><h2>Peninjauan kejadian</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Catat bagian video yang perlu ditinjau. Penanda adalah observasi untuk pemeriksaan manusia, bukan kesimpulan tentang penyebab atau pelaku.</p><div class="evidence-meta"><div><small>Nama file</small><b id="evidenceFile">Belum ada video</b></div><div><small>SHA-256 video asli</small><b id="evidenceHash">Belum dihitung</b></div></div><label class="evidence-label">Jenis kejadian<select id="eventType"><option>Gerakan mendadak</option><option>Perubahan posisi / terjatuh (perlu verifikasi)</option><option>Interaksi dengan benda (perlu verifikasi)</option><option>Orang masuk / keluar area</option><option>Bagian video tidak terlihat jelas</option><option>Catatan umum</option></select></label><label class="evidence-label">Catatan pengamat<textarea id="eventNote" rows="2" placeholder="Tuliskan apa yang terlihat, tanpa menyimpulkan hal yang belum pasti..."></textarea></label><div class="actions"><button class="btn" id="addMarker" disabled>Tambahkan penanda pada waktu video</button><button class="btn" id="exportEvidence" disabled>Ekspor catatan peninjauan</button></div><div id="markerList" class="marker-list"><p class="report-empty">Belum ada penanda kejadian.</p></div><p class="evidence-footnote">Simpan file video asli secara terpisah. Hash membantu memeriksa apakah file berubah, tetapi tidak membuktikan keaslian sumber atau kebenaran suatu kejadian.</p></section><section class="light-panel age-panel"><b>Konteks kelompok usia (opsional)</b><small>Pilih hanya jika usia diketahui dari pengguna/wali. Aplikasi tidak menebak usia atau status anak dari penampilan.</small><select id="ageContext"><option value="Tidak diketahui">Tidak diketahui</option><option value="Anak-anak (di bawah 13 tahun)">Anak-anak (di bawah 13 tahun)</option><option value="Remaja (13–17 tahun)">Remaja (13–17 tahun)</option><option value="Dewasa (18 tahun ke atas)">Dewasa (18 tahun ke atas)</option></select></section>
-      <section class="report-panel" id="reportPanel"><div class="report-heading"><div><span class="report-kicker">AI ACTIVITY REPORT</span><h2>Laporan hasil analisis</h2></div><button class="btn" id="reportDownload" disabled>Unduh laporan</button></div><div id="reportContent" class="report-content"><p class="report-empty">Laporan akan dibuat setelah video selesai dianalisis.</p></div></section><section class="activity-panel"><h2>Deteksi aktivitas awal</h2><div id="activitySummary" class="activity-summary">Analisis video untuk melihat perkiraan aktivitas.</div><div id="activityTimeline" class="activity-timeline"></div><p class="activity-hint">Label aktivitas saat ini berbasis aturan gerakan tubuh dan masih berupa perkiraan. Interaksi dengan benda belum dapat dipastikan hanya dari pose tubuh.</p></section><div class="table-wrap"><table><thead><tr><th>Waktu (detik)</th><th>Siku kiri</th><th>Siku kanan</th><th>Lutut kiri</th><th>Lutut kanan</th></tr></thead><tbody id="rows"><tr><td colspan="5">Belum ada data analisis.</td></tr></tbody></table></div>
+      <section class="report-panel" id="reportPanel"><div class="report-heading"><div><span class="report-kicker">AI ACTIVITY REPORT</span><h2>Laporan hasil analisis</h2></div><button class="btn" id="reportDownload" disabled>Unduh laporan</button></div><div id="reportContent" class="report-content"><p class="report-empty">Laporan akan dibuat setelah video selesai dianalisis.</p></div></section><section class="signal-panel"><div class="evidence-title"><div><span class="report-kicker">AUTOMATIC REVIEW</span><h2>Sinyal gerakan untuk ditinjau</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Sistem menandai perubahan pose yang cukup besar agar dapat diperiksa. Penanda bukan bukti jatuh, kekerasan, kecelakaan, atau penyebab kejadian.</p><div id="signalList"><p class="report-empty">Sinyal akan muncul setelah analisis gerakan.</p></div></section><section class="activity-panel"><h2>Deteksi aktivitas awal</h2><div id="activitySummary" class="activity-summary">Analisis video untuk melihat perkiraan aktivitas.</div><div id="activityTimeline" class="activity-timeline"></div><p class="activity-hint">Label aktivitas saat ini berbasis aturan gerakan tubuh dan masih berupa perkiraan. Interaksi dengan benda belum dapat dipastikan hanya dari pose tubuh.</p></section><div class="table-wrap"><table><thead><tr><th>Waktu (detik)</th><th>Siku kiri</th><th>Siku kanan</th><th>Lutut kiri</th><th>Lutut kanan</th></tr></thead><tbody id="rows"><tr><td colspan="5">Belum ada data analisis.</td></tr></tbody></table></div>
     </section>
     <aside class="panel">
       <h2>Ringkasan gerakan</h2>
@@ -123,6 +123,38 @@ function classifyActivities() {
     return 'Berdiri / posisi relatif stabil';
   });
 }
+function detectReviewSignals(){
+  const signals=[];
+  for(let i=1;i<samples.length;i++){
+    const a=samples[i-1],b=samples[i],pa=a.points,pb=b.points;
+    const center=p=>({x:(p[11].x+p[12].x+p[23].x+p[24].x)/4,y:(p[11].y+p[12].y+p[23].y+p[24].y)/4});
+    const ca=center(pa),cb=center(pb);
+    const delta=Math.hypot(cb.x-ca.x,cb.y-ca.y);
+    const shoulderA={x:(pa[11].x+pa[12].x)/2,y:(pa[11].y+pa[12].y)/2};
+    const hipA={x:(pa[23].x+pa[24].x)/2,y:(pa[23].y+pa[24].y)/2};
+    const shoulderB={x:(pb[11].x+pb[12].x)/2,y:(pb[11].y+pb[12].y)/2};
+    const hipB={x:(pb[23].x+pb[24].x)/2,y:(pb[23].y+pb[24].y)/2};
+    const angleA=Math.atan2(hipA.y-shoulderA.y,hipA.x-shoulderA.x);
+    const angleB=Math.atan2(hipB.y-shoulderB.y,hipB.x-shoulderB.x);
+    let rotation=Math.abs(angleB-angleA);rotation=Math.min(rotation,Math.PI*2-rotation);
+    if(delta>.105) signals.push({time:b.time,type:'Perubahan posisi tubuh mendadak',detail:'Pusat pose tubuh berpindah cukup jauh antar-sampel. Bisa disebabkan gerakan cepat, kamera bergerak, atau kesalahan deteksi.'});
+    if(rotation>.55) signals.push({time:b.time,type:'Perubahan orientasi tubuh',detail:'Arah garis bahu-pinggul berubah cukup besar. Periksa cuplikan asli untuk memahami konteksnya.'});
+  }
+  const filtered=[];
+  for(const signal of signals){
+    const prev=filtered[filtered.length-1];
+    if(prev && prev.type===signal.type && signal.time-prev.time<.8) prev.end=signal.time;
+    else filtered.push({...signal,end:signal.time});
+  }
+  const target=document.querySelector('#signalList');
+  target.innerHTML=filtered.length?filtered.map((x,i)=>'<div class="signal-row"><b>'+x.type+'</b><span>'+x.time.toFixed(2)+' detik'+(x.end>x.time?' – '+x.end.toFixed(2)+' detik':'')+'</span><p>'+x.detail+'</p><button class="btn signal-add" data-index="'+i+'">Jadikan penanda kejadian</button></div>').join(''):'<p class="report-empty">Tidak ada perubahan pose besar yang terdeteksi dengan aturan ini. Ini tidak berarti tidak ada kejadian.</p>';
+  target.querySelectorAll('.signal-add').forEach(button=>button.addEventListener('click',()=>{
+    const x=filtered[Number(button.dataset.index)];
+    eventMarkers.push({time:Number(x.time.toFixed(2)),type:x.type,note:'Sinyal otomatis: '+x.detail+' Harus diverifikasi oleh peninjau.'});
+    eventMarkers.sort((a,b)=>a.time-b.time);renderMarkers();document.querySelector('#markerList').scrollIntoView({behavior:'smooth',block:'nearest'});
+  }));
+  return filtered;
+}
 function renderReport() {
   if(!samples.length) return;
   const labels=samples.map(s=>s.activity);
@@ -209,7 +241,7 @@ document.querySelector('#addMarker').addEventListener('click',()=>{
   eventMarkers.sort((a,b)=>a.time-b.time);document.querySelector('#eventNote').value='';renderMarkers();
 });
 document.querySelector('#exportEvidence').addEventListener('click',()=>{
-  const payload={title:'AI Motion Analyzer - Catatan Peninjauan Video',createdAt:new Date().toISOString(),source:{fileName:originalFile?.name||null,mimeType:originalFile?.type||null,sizeBytes:originalFile?.size||null,durationSeconds:Number.isFinite(video.duration)?video.duration:null,sha256:originalHash},lighting:{classification:lightingInfo.label,meanLuminance:lightingInfo.mean,brightnessPercent:brightnessInput.value,contrastPercent:contrastInput.value,enhancementUsed:autoLightInput.checked},analysis:{poseSamples:samples.length,activityLabels:[...new Set(samples.map(x=>x.activity).filter(Boolean))],limitations:'Pose-based indicators are approximate observations, not proof of an event, identity, intent, cause, or responsibility.'},markers:eventMarkers};
+  const payload={title:'AI Motion Analyzer - Catatan Peninjauan Video',createdAt:new Date().toISOString(),source:{fileName:originalFile?.name||null,mimeType:originalFile?.type||null,sizeBytes:originalFile?.size||null,durationSeconds:Number.isFinite(video.duration)?video.duration:null,sha256:originalHash},lighting:{classification:lightingInfo.label,meanLuminance:lightingInfo.mean,brightnessPercent:brightnessInput.value,contrastPercent:contrastInput.value,enhancementUsed:autoLightInput.checked},analysis:{poseSamples:samples.length,activityLabels:[...new Set(samples.map(x=>x.activity).filter(Boolean))],reviewSignals:[...document.querySelectorAll('#signalList .signal-row')].map(x=>x.innerText),limitations:'Pose-based indicators are approximate observations, not proof of an event, identity, intent, cause, or responsibility.'},markers:eventMarkers};
   const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
   const a=document.createElement('a');a.href=url;a.download='catatan-peninjauan-video.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
@@ -266,6 +298,7 @@ analyzeBtn.addEventListener('click',async()=>{
     }
     document.querySelector('#frames').textContent=String(samples.length);
     renderActivityTimeline();
+    detectReviewSignals();
     renderReport();
     document.querySelector('#elbow').textContent=average('left_elbow');
     document.querySelector('#knee').textContent=average('left_knee');
