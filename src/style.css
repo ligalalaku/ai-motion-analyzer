@@ -157,3 +157,32 @@ video{display:block;width:100%;height:100%;max-height:70vh;object-fit:contain;ba
 .secret-progress-head b{color:#f0c979;font-variant-numeric:tabular-nums}
 .secret-progress-track{height:9px;overflow:hidden;border-radius:99px;background:#26364d;box-shadow:inset 0 1px 3px #0008}
 .secret-progress-track span{display:block;width:0;height:100%;border-radius:99px;background:linear-gradient(90deg,#a77a2e,#f5d98c,#fff0b8);box-shadow:0 0 12px #e6bd64a6;transition:width .28s ease}
+
+
+/* Polished progress motion: a continuous soft highlight remains alive at 100%. */
+.secret-progress-track span{
+ position:relative;
+ overflow:hidden;
+ background:linear-gradient(90deg,#a77a2e 0%,#d9ad50 35%,#fff0b8 68%,#e4bd68 100%);
+ background-size:220% 100%;
+ animation:secretProgressFlow 2.4s linear infinite;
+ transition:width .35s cubic-bezier(.22,.8,.25,1);
+}
+.secret-progress-track span::after{
+ content:"";
+ position:absolute;
+ inset:0;
+ width:38%;
+ transform:translateX(-130%);
+ background:linear-gradient(90deg,transparent,#ffffffa8 48%,transparent);
+ animation:secretProgressSheen 2.1s ease-in-out infinite;
+}
+.secret-progress-track{
+ box-shadow:inset 0 1px 3px #0008,0 0 0 1px #ffffff08;
+}
+.secret-progress-head b{transition:color .25s ease;text-shadow:0 0 10px #e6bd6466}
+@keyframes secretProgressFlow{from{background-position:0% 50%}to{background-position:220% 50%}}
+@keyframes secretProgressSheen{0%{transform:translateX(-130%)}65%,100%{transform:translateX(360%)}}
+@media(prefers-reduced-motion:reduce){
+ .secret-progress-track span,.secret-progress-track span::after{animation:none}
+}
