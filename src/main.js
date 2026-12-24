@@ -220,7 +220,8 @@ analyzeBtn.addEventListener('click',async()=>{
       statusEl.textContent=`Menganalisis… ${Math.min(100,Math.round(time/duration*100))}% · ${samples.length} pose ditemukan`;
       if(frameIndex++ % 5 === 0) await new Promise(requestAnimationFrame);
     }
-    document.querySelector('#frames').textContent=String(samples.length);\n    renderActivityTimeline();
+    document.querySelector('#frames').textContent=String(samples.length);
+    renderActivityTimeline();
     renderReport();
     document.querySelector('#elbow').textContent=average('left_elbow');
     document.querySelector('#knee').textContent=average('left_knee');
