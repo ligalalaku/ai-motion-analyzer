@@ -80,3 +80,11 @@ video{display:block;width:100%;height:100%;max-height:70vh;object-fit:contain;ba
 .marker-row{display:grid;gap:6px;padding:10px;border-left:3px solid #d5a94e;border-radius:7px;background:#101e30;font-size:11px}
 .marker-row b{color:#f0c979}.marker-row span{color:#c4d0df;overflow-wrap:anywhere}.marker-row .btn{justify-self:start;padding:7px 10px;font-size:11px}
 .evidence-footnote{margin:12px 0 0;color:#d5c69f}
+
+.signal-panel{margin-top:18px;padding:15px;border:1px solid #46536b;border-radius:15px;background:#111e30}
+.signal-panel h2{font:700 16px Manrope;margin:4px 0 0}
+.signal-row{display:grid;gap:6px;padding:11px;margin-top:9px;border-left:3px solid #d5a94e;border-radius:8px;background:#0b1727}
+.signal-row b{font-size:12px;color:#f0c979}
+.signal-row span{font-size:11px;color:#b9c8da}
+.signal-row p{font-size:11px;line-height:1.5;color:#9aacc3;margin:0}
+.signal-row .btn{justify-self:start;font-size:11px;padding:7px 10px}
