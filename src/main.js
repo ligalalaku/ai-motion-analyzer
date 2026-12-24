@@ -65,7 +65,8 @@ app.innerHTML = `
     </section>
     <section class="photo-marking-panel" id="photoMarking">
 <div class="photo-heading"><div><span class="photo-kicker">PHOTO MARKING STUDIO</span><h2>PHOTO MARKING</h2><p>Tambahkan tanggal, waktu, lokasi, dan nama pada foto.</p></div><span class="photo-status">LOCAL EDIT</span></div>
-<div class="photo-upload"><label class="btn primary" for="markPhotoFile">Pilih foto</label><input id="markPhotoFile" type="file" accept="image/*"><span id="markPhotoName">Belum ada foto dipilih</span></div>
+<div class="photo-upload"><label class="btn primary" for="markPhotoFile">Pilih dari galeri</label><input id="markPhotoFile" type="file" accept="image/*"><button class="btn" id="markOpenCamera" type="button">Buka kamera</button><span id="markPhotoName">Belum ada foto dipilih</span></div>
+<div class="mark-camera" id="markCameraPanel" hidden><video id="markCameraVideo" autoplay playsinline muted></video><div class="photo-actions"><button class="btn primary" id="markCapture" type="button">Ambil foto</button><button class="btn" id="markCloseCamera" type="button">Tutup kamera</button></div></div>
 <div class="photo-preview-wrap"><canvas id="markPhotoCanvas"></canvas><div id="markPhotoEmpty">▧<b>Pratinjau foto</b><span>Pilih foto dari galeri untuk memulai.</span></div></div>
 <div class="photo-controls">
 <label>Nama / identitas<input id="markName" maxlength="50" placeholder="Masukkan nama Anda"></label>
@@ -145,7 +146,7 @@ async function processSecretMessage(){
 }
 const appShell=document.querySelector('.shell');
 function switchAppView(view){
- appShell.dataset.activeView=view;
+ if(view!=='photo')closeMarkCamera();\n appShell.dataset.activeView=view;
  const buttons={motion:document.querySelector('#motionMenuBtn'),secret:document.querySelector('#secretMenuBtn'),photo:document.querySelector('#photoMenuBtn')};
  Object.entries(buttons).forEach(([key,button])=>{button.classList.toggle('active',key===view);if(key===view)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');});
  window.scrollTo({top:0,behavior:'smooth'});
@@ -266,6 +267,24 @@ selectSecretTool('encoding');
 /* Photo Marking */
 let markingImage=null,markingUrl=null;
 const markCanvas=document.querySelector('#markPhotoCanvas'),markCtx=markCanvas.getContext('2d');
+let markCameraStream=null;
+const markCameraPanel=document.querySelector('#markCameraPanel'),markCameraVideo=document.querySelector('#markCameraVideo');
+function closeMarkCamera(){if(markCameraStream){markCameraStream.getTracks().forEach(track=>track.stop());markCameraStream=null;}markCameraVideo.srcObject=null;markCameraPanel.hidden=true;}
+document.querySelector('#markOpenCamera').addEventListener('click',async()=>{
+ if(!navigator.mediaDevices?.getUserMedia){document.querySelector('#markStatus').textContent='Kamera tidak didukung browser ini. Gunakan Pilih dari galeri.';return;}
+ try{closeMarkCamera();markCameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}}});markCameraVideo.srcObject=markCameraStream;markCameraPanel.hidden=false;await markCameraVideo.play();document.querySelector('#markStatus').textContent='Kamera aktif. Tekan Ambil foto untuk memotret.';}
+ catch(error){closeMarkCamera();document.querySelector('#markStatus').textContent='Kamera tidak dapat dibuka: '+(error.name==='NotAllowedError'?'izin kamera ditolak. Izinkan akses kamera pada browser.':error.message);}
+});
+document.querySelector('#markCloseCamera').addEventListener('click',closeMarkCamera);
+document.querySelector('#markCapture').addEventListener('click',()=>{
+ if(!markCameraVideo.videoWidth){document.querySelector('#markStatus').textContent='Kamera belum siap. Coba beberapa saat lagi.';return;}
+ const shot=document.createElement('canvas');shot.width=markCameraVideo.videoWidth;shot.height=markCameraVideo.videoHeight;shot.getContext('2d').drawImage(markCameraVideo,0,0,shot.width,shot.height);
+ shot.toBlob(blob=>{if(!blob){document.querySelector('#markStatus').textContent='Gagal mengambil foto dari kamera.';return;}
+ if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=URL.createObjectURL(blob);const img=new Image();
+ img.onload=()=>{markingImage=img;document.querySelector('#markPhotoName').textContent='Foto kamera baru';document.querySelector('#markDate').value=markLocalDate(new Date());document.querySelector('#markCoords').value='';drawMarkedPhoto();document.querySelector('#markStatus').textContent='Foto berhasil diambil. Waktu diambil dari perangkat; tekan Ambil lokasi GPS jika ingin menambahkan koordinat.';closeMarkCamera();};
+ img.onerror=()=>document.querySelector('#markStatus').textContent='Foto hasil kamera gagal dimuat.';img.src=markingUrl;
+ },'image/jpeg',.95);
+});
 function markLocalDate(d){const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes());}
 function drawMarkedPhoto(){
  if(!markingImage)return;
@@ -294,7 +313,7 @@ document.querySelector('#markPhotoFile').addEventListener('change',async e=>{
 document.querySelector('#markGps').addEventListener('click',()=>{const status=document.querySelector('#markStatus');if(!navigator.geolocation){status.textContent='GPS tidak didukung browser.';return;}status.textContent='Meminta izin lokasi…';navigator.geolocation.getCurrentPosition(p=>{document.querySelector('#markCoords').value=p.coords.latitude.toFixed(6)+', '+p.coords.longitude.toFixed(6);drawMarkedPhoto();status.textContent='Lokasi perangkat berhasil diambil. Ini lokasi saat tombol ditekan.';},e=>status.textContent='Lokasi tidak tersedia: '+e.message,{enableHighAccuracy:true,timeout:12000,maximumAge:0});});
 document.querySelector('#markNow').addEventListener('click',()=>{document.querySelector('#markDate').value=markLocalDate(new Date());drawMarkedPhoto();});
 document.querySelector('#markDownload').addEventListener('click',()=>{if(!markingImage)return;markCanvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-marking-'+Date.now()+'.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/jpeg',.94);});
-document.querySelector('#markReset').addEventListener('click',()=>{markingImage=null;if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=null;markCanvas.width=markCanvas.height=0;document.querySelector('#markPhotoFile').value='';document.querySelector('#markPhotoName').textContent='Belum ada foto dipilih';document.querySelector('#markPhotoEmpty').hidden=false;document.querySelector('#markDownload').disabled=true;document.querySelector('#markStatus').textContent='Pratinjau dibersihkan.';});
+document.querySelector('#markReset').addEventListener('click',()=>{closeMarkCamera();markingImage=null;if(markingUrl)URL.revokeObjectURL(markingUrl);markingUrl=null;markCanvas.width=markCanvas.height=0;document.querySelector('#markPhotoFile').value='';document.querySelector('#markPhotoName').textContent='Belum ada foto dipilih';document.querySelector('#markPhotoEmpty').hidden=false;document.querySelector('#markDownload').disabled=true;document.querySelector('#markStatus').textContent='Pratinjau dibersihkan.';});
 
 const video = document.querySelector('#video');
 const stage = document.querySelector('#stage');
