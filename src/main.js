@@ -13,7 +13,7 @@ app.innerHTML = `
         <video id="video" playsinline controls hidden></video><canvas id="overlay"></canvas>
       </div>
       <div class="actions"><label class="btn primary" for="file">Pilih video</label><input id="file" type="file" accept="video/*"><button class="btn" id="analyze" disabled>Analisis gerakan</button><button class="btn" id="export" disabled>Ekspor CSV</button></div>
-      <div class="status" id="status">Menunggu video.</div><section class="light-panel"><div class="light-head"><div><b>Kualitas pencahayaan</b><small id="lightStatus">Menunggu video untuk diperiksa</small></div><span id="lightBadge" class="light-badge">—</span></div><label class="light-toggle"><input type="checkbox" id="autoLight" checked> Tingkatkan pencahayaan otomatis saat analisis</label><div class="light-controls"><label>Kecerahan <output id="brightValue">115%</output><input id="brightness" type="range" min="100" max="180" value="115"></label><label>Kontras <output id="contrastValue">110%</output><input id="contrast" type="range" min="100" max="160" value="110"></label></div><p>Video asli tidak diubah. Penyesuaian hanya diterapkan pada pratinjau dan frame yang dianalisis; detail yang hilang karena gelap tidak dapat dipulihkan sepenuhnya.</p></section><section class="light-panel age-panel"><b>Konteks kelompok usia (opsional)</b><small>Pilih hanya jika usia diketahui dari pengguna/wali. Aplikasi tidak menebak usia atau status anak dari penampilan.</small><select id="ageContext"><option value="Tidak diketahui">Tidak diketahui</option><option value="Anak-anak (di bawah 13 tahun)">Anak-anak (di bawah 13 tahun)</option><option value="Remaja (13–17 tahun)">Remaja (13–17 tahun)</option><option value="Dewasa (18 tahun ke atas)">Dewasa (18 tahun ke atas)</option></select></section>
+      <div class="status" id="status">Menunggu video.</div><section class="light-panel"><div class="light-head"><div><b>Kualitas pencahayaan</b><small id="lightStatus">Menunggu video untuk diperiksa</small></div><span id="lightBadge" class="light-badge">—</span></div><label class="light-toggle"><input type="checkbox" id="autoLight" checked> Tingkatkan pencahayaan otomatis saat analisis</label><div class="light-controls"><label>Kecerahan <output id="brightValue">115%</output><input id="brightness" type="range" min="100" max="180" value="115"></label><label>Kontras <output id="contrastValue">110%</output><input id="contrast" type="range" min="100" max="160" value="110"></label></div><p>Video asli tidak diubah. Penyesuaian hanya diterapkan pada pratinjau dan frame yang dianalisis; detail yang hilang karena gelap tidak dapat dipulihkan sepenuhnya.</p></section><section class="evidence-panel"><div class="evidence-title"><div><span class="report-kicker">INCIDENT REVIEW</span><h2>Peninjauan kejadian</h2></div><span class="light-badge">BETA</span></div><p class="evidence-intro">Catat bagian video yang perlu ditinjau. Penanda adalah observasi untuk pemeriksaan manusia, bukan kesimpulan tentang penyebab atau pelaku.</p><div class="evidence-meta"><div><small>Nama file</small><b id="evidenceFile">Belum ada video</b></div><div><small>SHA-256 video asli</small><b id="evidenceHash">Belum dihitung</b></div></div><label class="evidence-label">Jenis kejadian<select id="eventType"><option>Gerakan mendadak</option><option>Perubahan posisi / terjatuh (perlu verifikasi)</option><option>Interaksi dengan benda (perlu verifikasi)</option><option>Orang masuk / keluar area</option><option>Bagian video tidak terlihat jelas</option><option>Catatan umum</option></select></label><label class="evidence-label">Catatan pengamat<textarea id="eventNote" rows="2" placeholder="Tuliskan apa yang terlihat, tanpa menyimpulkan hal yang belum pasti..."></textarea></label><div class="actions"><button class="btn" id="addMarker" disabled>Tambahkan penanda pada waktu video</button><button class="btn" id="exportEvidence" disabled>Ekspor catatan peninjauan</button></div><div id="markerList" class="marker-list"><p class="report-empty">Belum ada penanda kejadian.</p></div><p class="evidence-footnote">Simpan file video asli secara terpisah. Hash membantu memeriksa apakah file berubah, tetapi tidak membuktikan keaslian sumber atau kebenaran suatu kejadian.</p></section><section class="light-panel age-panel"><b>Konteks kelompok usia (opsional)</b><small>Pilih hanya jika usia diketahui dari pengguna/wali. Aplikasi tidak menebak usia atau status anak dari penampilan.</small><select id="ageContext"><option value="Tidak diketahui">Tidak diketahui</option><option value="Anak-anak (di bawah 13 tahun)">Anak-anak (di bawah 13 tahun)</option><option value="Remaja (13–17 tahun)">Remaja (13–17 tahun)</option><option value="Dewasa (18 tahun ke atas)">Dewasa (18 tahun ke atas)</option></select></section>
       <section class="report-panel" id="reportPanel"><div class="report-heading"><div><span class="report-kicker">AI ACTIVITY REPORT</span><h2>Laporan hasil analisis</h2></div><button class="btn" id="reportDownload" disabled>Unduh laporan</button></div><div id="reportContent" class="report-content"><p class="report-empty">Laporan akan dibuat setelah video selesai dianalisis.</p></div></section><section class="activity-panel"><h2>Deteksi aktivitas awal</h2><div id="activitySummary" class="activity-summary">Analisis video untuk melihat perkiraan aktivitas.</div><div id="activityTimeline" class="activity-timeline"></div><p class="activity-hint">Label aktivitas saat ini berbasis aturan gerakan tubuh dan masih berupa perkiraan. Interaksi dengan benda belum dapat dipastikan hanya dari pose tubuh.</p></section><div class="table-wrap"><table><thead><tr><th>Waktu (detik)</th><th>Siku kiri</th><th>Siku kanan</th><th>Lutut kiri</th><th>Lutut kanan</th></tr></thead><tbody id="rows"><tr><td colspan="5">Belum ada data analisis.</td></tr></tbody></table></div>
     </section>
     <aside class="panel">
@@ -43,7 +43,7 @@ const autoLightInput=document.querySelector('#autoLight');
 const statusEl = document.querySelector('#status');
 const analyzeBtn = document.querySelector('#analyze');
 const exportBtn = document.querySelector('#export');
-let landmarker = null, samples = [], objectUrl = null, busy = false;
+let landmarker = null, samples = [], objectUrl = null, busy = false, originalFile = null, originalHash = null, eventMarkers = [];
 
 const links = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[27,29],[29,31],[24,26],[26,28],[28,30],[30,32],[15,17],[15,19],[15,21],[16,18],[16,20],[16,22]];
 const angle = (a,b,c) => {
@@ -187,8 +187,40 @@ function seekTo(time) {
   });
 }
 
-document.querySelector('#file').addEventListener('change',event=>{
+
+async function sha256(file) {
+  if (!crypto?.subtle) return 'SHA-256 tidak didukung browser ini';
+  const digest = await crypto.subtle.digest('SHA-256', await file.arrayBuffer());
+  return [...new Uint8Array(digest)].map(x => x.toString(16).padStart(2,'0')).join('');
+}
+function renderMarkers() {
+  const target=document.querySelector('#markerList');
+  target.innerHTML=eventMarkers.length ? eventMarkers.map((m,i)=>'<div class="marker-row"><b>'+fmt(m.time)+' · '+m.type+'</b><span>'+(m.note||'Tanpa catatan')+'</span><button class="btn marker-shot" data-index="'+i+'">Simpan cuplikan</button></div>').join('') : '<p class="report-empty">Belum ada penanda kejadian.</p>';
+  target.querySelectorAll('.marker-shot').forEach(button=>button.addEventListener('click',()=>{
+    const marker=eventMarkers[Number(button.dataset.index)];
+    const shot=document.createElement('canvas');shot.width=video.videoWidth;shot.height=video.videoHeight;
+    shot.getContext('2d').drawImage(video,0,0);
+    const a=document.createElement('a');a.href=shot.toDataURL('image/jpeg',.92);a.download='cuplikan-'+marker.time.toFixed(2)+'s.jpg';a.click();
+  }));
+}
+document.querySelector('#addMarker').addEventListener('click',()=>{
+  if(!originalFile)return;
+  eventMarkers.push({time:Number(video.currentTime.toFixed(2)),type:document.querySelector('#eventType').value,note:document.querySelector('#eventNote').value.trim()});
+  eventMarkers.sort((a,b)=>a.time-b.time);document.querySelector('#eventNote').value='';renderMarkers();
+});
+document.querySelector('#exportEvidence').addEventListener('click',()=>{
+  const payload={title:'AI Motion Analyzer - Catatan Peninjauan Video',createdAt:new Date().toISOString(),source:{fileName:originalFile?.name||null,mimeType:originalFile?.type||null,sizeBytes:originalFile?.size||null,durationSeconds:Number.isFinite(video.duration)?video.duration:null,sha256:originalHash},lighting:{classification:lightingInfo.label,meanLuminance:lightingInfo.mean,brightnessPercent:brightnessInput.value,contrastPercent:contrastInput.value,enhancementUsed:autoLightInput.checked},analysis:{poseSamples:samples.length,activityLabels:[...new Set(samples.map(x=>x.activity).filter(Boolean))],limitations:'Pose-based indicators are approximate observations, not proof of an event, identity, intent, cause, or responsibility.'},markers:eventMarkers};
+  const url=URL.createObjectURL(new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='catatan-peninjauan-video.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+
+document.querySelector('#file').addEventListener('change',async event=>{
   const file=event.target.files?.[0]; if(!file) return;
+  originalFile=file; originalHash=null; eventMarkers=[]; renderMarkers();
+  document.querySelector('#evidenceFile').textContent=file.name;
+  document.querySelector('#evidenceHash').textContent='Menghitung…';
+  document.querySelector('#addMarker').disabled=false; document.querySelector('#exportEvidence').disabled=false;
+  try { originalHash=await sha256(file); document.querySelector('#evidenceHash').textContent=originalHash; } catch(error) { document.querySelector('#evidenceHash').textContent='Tidak dapat dihitung'; }
   if(objectUrl) URL.revokeObjectURL(objectUrl);
   objectUrl=URL.createObjectURL(file);
   video.src=objectUrl; video.hidden=false; video.style.filter='none';
