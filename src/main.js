@@ -4,8 +4,24 @@ import { FilesetResolver, PoseLandmarker, ObjectDetector } from '@mediapipe/task
 const app = document.querySelector('#app');
 app.innerHTML = `
 <div class="shell">
-  <header><div class="brand"><div class="logo">M</div><div><h1>AI Motion Analyzer</h1><div class="sub">Human movement tracking · Browser prototype</div></div></div><div class="pill">LOCAL VIDEO PROCESSING</div></header>
+  <header><div class="brand"><div class="logo">M</div><div><h1>AI Motion Analyzer</h1><div class="sub">Human movement tracking · Browser prototype</div></div></div><div class="header-tools"><button class="btn secret-nav" id="secretMenuBtn" type="button">✦ SECRET MESSAGES</button><div class="pill">LOCAL VIDEO PROCESSING</div></div></header>
   <div class="layout">
+
+    <section class="activity-panel secret-panel" id="secretMessages">
+      <div class="evidence-title"><div><span class="report-kicker">PRIVATE TEXT LAB</span><h2>SECRET MESSAGES</h2></div><span class="light-badge">TWO-WAY</span></div>
+      <p class="activity-hint">Tulis pesan, ubah menjadi kode, lalu dekode kembali kapan saja. Semua proses dilakukan langsung di browser.</p>
+      <div class="secret-grid">
+        <label>Metode kode<select id="secretFormat"><option value="binary">Kode biner (UTF-8)</option><option value="base64">Base64</option><option value="rot13">ROT13 (huruf Latin)</option></select></label>
+        <label>Mode<select id="secretMode"><option value="encode">Ubah kalimat menjadi kode</option><option value="decode">Ubah kode menjadi kalimat</option></select></label>
+      </div>
+      <label class="secret-label" for="secretInput">Pesan atau kode masukan</label>
+      <textarea id="secretInput" rows="5" placeholder="Ketik kalimat bahasa Inggris atau tempel kode rahasia di sini…"></textarea>
+      <div class="actions secret-actions"><button class="btn primary" id="secretConvert">Proses pesan</button><label class="btn" for="secretFile">Impor file .txt</label><input id="secretFile" type="file" accept=".txt,text/plain"><button class="btn" id="secretClear">Bersihkan</button></div>
+      <div id="secretStatus" class="activity-hint" aria-live="polite">Pilih metode dan mode, lalu proses pesan.</div>
+      <label class="secret-label" for="secretOutput">Hasil</label><textarea id="secretOutput" rows="6" readonly placeholder="Hasil kode atau kalimat akan muncul di sini…"></textarea>
+      <div class="actions secret-actions"><button class="btn" id="secretCopy" disabled>Salin hasil</button><button class="btn" id="secretDownload" disabled>Unduh hasil .txt</button><button class="btn" id="secretUseOutput" disabled>Gunakan hasil sebagai masukan</button></div>
+      <p class="secret-note"><b>Catatan keamanan:</b> Biner, Base64, dan ROT13 bukan enkripsi yang aman. Ketiganya hanya mengubah bentuk teks dan tidak melindungi pesan dari orang yang mengetahui metodenya. Jangan gunakan untuk kata sandi atau informasi sensitif.</p>
+    </section>
     <section class="panel">
       <h2>Video analysis</h2>
       <div class="stage" id="stage">
@@ -29,6 +45,34 @@ app.innerHTML = `
     </aside>
   </div>
 </div>`;
+
+
+function secretUtf8ToBinary(value){return [...new TextEncoder().encode(value)].map(byte=>byte.toString(2).padStart(8,'0')).join(' ');}
+function secretBinaryToUtf8(value){const clean=value.trim();if(!clean)return '';const groups=clean.split(/[\\s,]+/).filter(Boolean);if(groups.some(group=>!/^[01]{8}$/.test(group)))throw new Error('Kode biner harus berupa kelompok 8 bit, misalnya 01001000 01101001.');return new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(groups.map(group=>parseInt(group,2))));}
+function secretToBase64(value){const bytes=new TextEncoder().encode(value);let binary='';bytes.forEach(byte=>binary+=String.fromCharCode(byte));return btoa(binary);}
+function secretFromBase64(value){const binary=atob(value.replace(/\\s+/g,''));return new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(binary,char=>char.charCodeAt(0)));}
+function secretRot13(value){return value.replace(/[a-zA-Z]/g,char=>String.fromCharCode((char<='Z'?65:97)+((char.charCodeAt(0)-(char<='Z'?65:97)+13)%26)));}
+function processSecretMessage(){
+ const input=document.querySelector('#secretInput').value,format=document.querySelector('#secretFormat').value,mode=document.querySelector('#secretMode').value,output=document.querySelector('#secretOutput'),status=document.querySelector('#secretStatus');
+ try{
+  if(!input.trim())throw new Error('Masukkan pesan atau kode terlebih dahulu.');
+  let result='';
+  if(format==='binary')result=mode==='encode'?secretUtf8ToBinary(input):secretBinaryToUtf8(input);
+  if(format==='base64')result=mode==='encode'?secretToBase64(input):secretFromBase64(input);
+  if(format==='rot13')result=secretRot13(input);
+  output.value=result;
+  ['secretCopy','secretDownload','secretUseOutput'].forEach(id=>document.querySelector('#'+id).disabled=!result);
+  status.textContent=mode==='encode'?'Berhasil diubah menjadi '+({binary:'kode biner',base64:'Base64',rot13:'ROT13'}[format])+'.':'Berhasil diterjemahkan kembali menjadi teks.';
+ }catch(error){output.value='';['secretCopy','secretDownload','secretUseOutput'].forEach(id=>document.querySelector('#'+id).disabled=true);status.textContent='Tidak dapat memproses: '+error.message;}
+}
+document.querySelector('#secretMenuBtn').addEventListener('click',()=>document.querySelector('#secretMessages').scrollIntoView({behavior:'smooth',block:'start'}));
+document.querySelector('#secretConvert').addEventListener('click',processSecretMessage);
+document.querySelector('#secretMode').addEventListener('change',()=>{document.querySelector('#secretInput').placeholder=document.querySelector('#secretMode').value==='encode'?'Ketik kalimat bahasa Inggris atau teks yang ingin diubah…':'Tempel kode rahasia yang ingin diterjemahkan…';});
+document.querySelector('#secretClear').addEventListener('click',()=>{document.querySelector('#secretInput').value='';document.querySelector('#secretOutput').value='';document.querySelector('#secretStatus').textContent='Kolom pesan sudah dibersihkan.';['secretCopy','secretDownload','secretUseOutput'].forEach(id=>document.querySelector('#'+id).disabled=true);document.querySelector('#secretFile').value='';});
+document.querySelector('#secretCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.querySelector('#secretOutput').value);document.querySelector('#secretStatus').textContent='Hasil berhasil disalin.';}catch(error){document.querySelector('#secretStatus').textContent='Salin otomatis tidak tersedia. Pilih teks hasil lalu salin manual.';}});
+document.querySelector('#secretDownload').addEventListener('click',()=>{const blob=new Blob([document.querySelector('#secretOutput').value],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='secret-message-'+document.querySelector('#secretFormat').value+'.txt';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
+document.querySelector('#secretUseOutput').addEventListener('click',()=>{document.querySelector('#secretInput').value=document.querySelector('#secretOutput').value;document.querySelector('#secretMode').value=document.querySelector('#secretMode').value==='encode'?'decode':'encode';document.querySelector('#secretStatus').textContent='Hasil dipindahkan ke kolom masukan dan mode dibalik. Tekan Proses pesan untuk melanjutkan.';});
+document.querySelector('#secretFile').addEventListener('change',async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>2*1024*1024)throw new Error('Ukuran file maksimal 2 MB.');document.querySelector('#secretInput').value=await file.text();document.querySelector('#secretMode').value='decode';document.querySelector('#secretStatus').textContent='File berhasil dimuat. Pilih metode kode yang sesuai, lalu tekan Proses pesan.';}catch(error){document.querySelector('#secretStatus').textContent='Gagal membaca file: '+error.message;}});
 
 const video = document.querySelector('#video');
 const stage = document.querySelector('#stage');
