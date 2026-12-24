@@ -1,4 +1,5 @@
 import './style.css';
+import QRCode from 'qrcode';
 import { FilesetResolver, PoseLandmarker, ObjectDetector } from '@mediapipe/tasks-vision';
 
 const app = document.querySelector('#app');
@@ -32,6 +33,19 @@ app.innerHTML = `
       <label class="secret-label" for="secretOutput"><span id="secretOutputLabel">HASIL KODE · SIAP DISALIN ATAU DIUNDUH</span></label><textarea id="secretOutput" rows="6" readonly placeholder="Kode hasil perubahan akan tampil di sini…"></textarea>
       <div class="actions secret-actions"><button class="btn" id="secretCopy" disabled>Salin hasil</button><button class="btn" id="secretDownload" disabled>Unduh paket pesan</button><button class="btn" id="secretUseOutput" disabled>Pindahkan hasil ke masukan</button></div>
       <p class="secret-note"><b>Perhatian:</b> Bilangan biner, Base64, dan ROT13 adalah cara mengubah bentuk tulisan, bukan pengamanan rahasia yang kuat. Jangan gunakan untuk menyimpan kata sandi atau data penting.</p>
+      <section class="aes-panel qr-panel">
+        <div class="evidence-title"><div><span class="report-kicker">QR SECRET MESSAGE</span><h2>QR MESSAGE GENERATOR</h2></div><span class="light-badge">SCAN & SHARE</span></div>
+        <p class="activity-hint">Buat kode QR dari teks biasa atau paket AES-256 yang sudah dienkripsi. Untuk pesan rahasia, gunakan paket AES-256, bukan teks biasa.</p>
+        <label class="secret-label" for="qrMode">SUMBER ISI QR</label>
+        <select id="qrMode" class="secret-mode-select"><option value="text">Teks biasa</option><option value="aes">Paket AES-256 terenkripsi</option></select>
+        <label class="secret-label" for="qrInput"><span id="qrInputLabel">PESAN YANG AKAN DIBUAT MENJADI QR</span></label>
+        <div class="aes-file-row"><label class="btn aes-file-button" for="qrPackageFile">📂 Pilih Paket JSON AES</label><input id="qrPackageFile" type="file" accept=".json,application/json"><span id="qrFileName" class="aes-file-name">Opsional untuk paket AES</span></div>
+        <textarea id="qrInput" rows="4" placeholder="Tulis pesan atau tempel paket terenkripsi…"></textarea>
+        <div class="actions secret-actions"><button class="btn primary" id="qrGenerate">Buat kode QR</button><button class="btn" id="qrClear">Bersihkan</button></div>
+        <div id="qrStatus" class="activity-hint" aria-live="polite">Kode QR belum dibuat.</div>
+        <div id="qrResult" class="qr-result" hidden><canvas id="qrCanvas" aria-label="Kode QR pesan"></canvas><div class="actions"><button class="btn" id="qrDownload">Unduh gambar QR</button></div></div>
+        <p class="secret-note"><b>Privasi:</b> QR berisi teks biasa dapat dibaca siapa pun yang memindainya. Untuk membagikan pesan rahasia, buat paket AES-256 terlebih dahulu, lalu masukkan paket JSON-nya ke sini. Ukuran paket yang besar dapat menghasilkan QR yang padat dan sulit dipindai.</p>
+      </section>
       <section class="aes-panel">
         <div class="evidence-title"><div><span class="report-kicker">SECURE MESSAGE</span><h2>AES-256 ENCRYPTION</h2></div><span class="light-badge">AES-GCM</span></div>
         <p class="activity-hint">Enkripsi dan dekripsi berjalan di perangkat ini. Passphrase tidak dikirim atau disimpan oleh aplikasi.</p>
@@ -192,6 +206,14 @@ document.querySelector('#aesClear').addEventListener('click',()=>{['aesPassword'
 document.querySelector('#aesCopy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(document.querySelector('#aesOutput').value);document.querySelector('#aesStatus').textContent='Hasil disalin.';}catch{document.querySelector('#aesStatus').textContent='Salin manual: pilih teks hasil.';}});
 document.querySelector('#aesDownload').addEventListener('click',()=>{const blob=new Blob([document.querySelector('#aesOutput').value],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='secret-message-aes256.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
 document.querySelector('#aesUse').addEventListener('click',()=>{document.querySelector('#aesInput').value=document.querySelector('#aesOutput').value;document.querySelector('#aesMode').value=document.querySelector('#aesMode').value==='encrypt'?'decrypt':'encrypt';updateAesUI();});
+
+
+function updateQrMode(){const aes=document.querySelector('#qrMode').value==='aes';document.querySelector('#qrInputLabel').textContent=aes?'PAKET AES-256 TERENKRIPSI (JSON)':'PESAN YANG AKAN DIBUAT MENJADI QR';document.querySelector('#qrInput').placeholder=aes?'Pilih paket JSON AES atau tempel seluruh isinya…':'Tulis pesan yang ingin dimasukkan ke QR…';}
+document.querySelector('#qrMode').addEventListener('change',updateQrMode);updateQrMode();
+document.querySelector('#qrPackageFile').addEventListener('change',async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>2*1024*1024)throw Error('Ukuran file maksimal 2 MB.');const raw=await file.text(),p=JSON.parse(raw);if(p.app!=='AI Motion Analyzer - Secret Messages'||p.format!=='aes-256-gcm')throw Error('File bukan paket AES-256 aplikasi ini.');document.querySelector('#qrMode').value='aes';updateQrMode();document.querySelector('#qrInput').value=raw;document.querySelector('#qrFileName').textContent=file.name;document.querySelector('#qrStatus').textContent='Paket AES berhasil dimuat. Buat kode QR untuk membagikannya.';}catch(e){document.querySelector('#qrStatus').textContent='File tidak dapat dimuat: '+e.message;}event.target.value='';});
+document.querySelector('#qrGenerate').addEventListener('click',async()=>{const input=document.querySelector('#qrInput').value.trim(),mode=document.querySelector('#qrMode').value,status=document.querySelector('#qrStatus'),canvas=document.querySelector('#qrCanvas');try{if(!input)throw Error('Masukkan teks atau paket terlebih dahulu.');if(mode==='aes'){const p=JSON.parse(input);if(p.app!=='AI Motion Analyzer - Secret Messages'||p.format!=='aes-256-gcm'||p.kdf!=='PBKDF2-SHA-256')throw Error('Isi bukan paket AES-256 yang dikenali.');}if(input.length>5000)throw Error('Isi terlalu panjang untuk QR yang praktis. Maksimal 5.000 karakter.');status.textContent='Membuat kode QR…';await QRCode.toCanvas(canvas,input,{errorCorrectionLevel:'M',margin:3,width:320,color:{dark:'#061b16',light:'#ffffff'}});document.querySelector('#qrResult').hidden=false;status.textContent='Kode QR berhasil dibuat. Pindai dengan kamera untuk menguji isinya.';}catch(e){document.querySelector('#qrResult').hidden=true;status.textContent='QR gagal dibuat: '+e.message;}});
+document.querySelector('#qrDownload').addEventListener('click',()=>{const canvas=document.querySelector('#qrCanvas'),a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='secret-message-qr.png';a.click();});
+document.querySelector('#qrClear').addEventListener('click',()=>{document.querySelector('#qrInput').value='';document.querySelector('#qrPackageFile').value='';document.querySelector('#qrFileName').textContent='Opsional untuk paket AES';document.querySelector('#qrResult').hidden=true;document.querySelector('#qrStatus').textContent='Kolom QR dibersihkan.';});
 
 const video = document.querySelector('#video');
 const stage = document.querySelector('#stage');
