@@ -186,3 +186,14 @@ video{display:block;width:100%;height:100%;max-height:70vh;object-fit:contain;ba
 @media(prefers-reduced-motion:reduce){
  .secret-progress-track span,.secret-progress-track span::after{animation:none}
 }
+
+
+/* Clear guided workflow for Secret Messages */
+.secret-mode-card{margin:14px 0;padding:13px;border:1px solid #806331;border-radius:12px;background:linear-gradient(135deg,#18283d,#101b2b);display:grid;gap:9px}
+.secret-choice-label,.secret-grid label span,.secret-label span{font-size:10px;letter-spacing:.55px;font-weight:800;color:#f0c979;line-height:1.5}
+.secret-mode-select{width:100%;min-width:0;padding:12px;border:1px solid #806331;border-radius:9px;background:#0b1727;color:#f4e3b9;font:600 13px/1.45 inherit;white-space:normal}
+.secret-mode-guide{padding:9px 10px;border-left:3px solid #d5a94e;border-radius:4px;background:#0b1727;color:#b9c8d9;font-size:11px;line-height:1.55}
+.secret-grid{grid-template-columns:1fr}
+.secret-grid label{gap:8px}
+.secret-label{line-height:1.5}
+@media(max-width:600px){.secret-mode-select{font-size:12px}}
