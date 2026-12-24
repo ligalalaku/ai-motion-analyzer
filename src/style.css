@@ -219,3 +219,96 @@ video{display:block;width:100%;height:100%;max-height:70vh;object-fit:contain;ba
  .app-switch b{font-size:10px;letter-spacing:.3px}
  .app-switch small{font-size:9px}
 }
+
+
+/* SECRET MESSAGES — neon hacker terminal skin */
+.shell[data-active-view="secret"]{
+ --hacker-green:#58ff9a;
+ --hacker-cyan:#39e6ff;
+}
+.shell[data-active-view="secret"] .app-switch.active{
+ border-color:#39e6ff;
+ background:linear-gradient(135deg,#082b2c,#071b25);
+ box-shadow:0 0 0 1px #39e6ff35,0 0 22px #20d9d533,inset 0 0 18px #20d9d510;
+}
+.shell[data-active-view="secret"] .app-switch.active>span,
+.shell[data-active-view="secret"] .app-switch.active b{color:#58ff9a}
+.shell[data-active-view="secret"] .layout>.secret-panel{
+ position:relative;isolation:isolate;overflow:hidden;
+ border:1px solid #1c9b72;
+ background:
+  radial-gradient(ellipse at 85% 0%,#0a5a4930,transparent 38%),
+  linear-gradient(145deg,#071b1b 0%,#06131a 48%,#081c20 100%);
+ box-shadow:0 0 0 1px #58ff9a14,0 16px 48px #0008,0 0 32px #00ff9a12;
+}
+.shell[data-active-view="secret"] .secret-panel::before{
+ content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.22;
+ background:repeating-linear-gradient(0deg,transparent 0 3px,#5aff9a0a 4px,transparent 5px);
+}
+.shell[data-active-view="secret"] .secret-panel::after{
+ content:"";position:absolute;top:0;left:-40%;width:35%;height:2px;
+ background:linear-gradient(90deg,transparent,#58ff9a,transparent);
+ box-shadow:0 0 18px #58ff9a;animation:hackerScan 7s linear infinite;pointer-events:none;
+}
+@keyframes hackerScan{0%{transform:translateX(0)}100%{transform:translateX(420%)}}
+.shell[data-active-view="secret"] .secret-panel .evidence-title{
+ border-bottom:1px solid #1c765d;padding-bottom:13px;margin-bottom:12px;
+}
+.shell[data-active-view="secret"] .secret-panel .report-kicker{
+ color:#58ff9a;letter-spacing:2px;font-family:ui-monospace,monospace;
+}
+.shell[data-active-view="secret"] .secret-panel h2{
+ color:#8dffc0;text-shadow:0 0 12px #2aff9a55;font-family:ui-monospace,monospace;
+ letter-spacing:1.4px;
+}
+.shell[data-active-view="secret"] .secret-panel .light-badge{
+ color:#58ff9a;border:1px solid #21865e;background:#08271f;
+}
+.shell[data-active-view="secret"] .secret-panel .activity-hint,
+.shell[data-active-view="secret"] .secret-howto span,
+.shell[data-active-view="secret"] .secret-mode-guide{color:#a5c9bd}
+.shell[data-active-view="secret"] .secret-howto,
+.shell[data-active-view="secret"] .secret-mode-card{
+ border:1px solid #176c55;background:#071b1b;box-shadow:inset 0 0 18px #00ff9a08;
+}
+.shell[data-active-view="secret"] .secret-howto>div{border-left-color:#39e6ff}
+.shell[data-active-view="secret"] .secret-howto b,
+.shell[data-active-view="secret"] .secret-choice-label,
+.shell[data-active-view="secret"] .secret-grid label span,
+.shell[data-active-view="secret"] .secret-label span{color:#58ff9a}
+.shell[data-active-view="secret"] .secret-mode-select,
+.shell[data-active-view="secret"] .secret-grid select,
+.shell[data-active-view="secret"] .secret-panel textarea{
+ border-color:#1b765e;background:#041317;color:#caffdf;
+ box-shadow:inset 0 0 14px #00ff9a08;
+}
+.shell[data-active-view="secret"] .secret-panel textarea{
+ font-family:"Courier New",monospace;caret-color:#58ff9a;
+}
+.shell[data-active-view="secret"] .secret-panel textarea:focus,
+.shell[data-active-view="secret"] .secret-mode-select:focus,
+.shell[data-active-view="secret"] .secret-grid select:focus{
+ outline:1px solid #39e6ff;box-shadow:0 0 0 3px #39e6ff1c,0 0 16px #39e6ff18;
+}
+.shell[data-active-view="secret"] .secret-panel .btn{
+ border-color:#1d795e;background:#09251f;color:#baffd5;
+}
+.shell[data-active-view="secret"] .secret-panel .btn.primary{
+ border-color:#35d98b;background:linear-gradient(135deg,#08764c,#0b493c);
+ color:#eafff3;box-shadow:0 0 16px #2aff9a24;
+}
+.shell[data-active-view="secret"] .secret-panel .btn:disabled{opacity:.35}
+.shell[data-active-view="secret"] .secret-progress{
+ border-color:#1b765e;background:#041719;
+}
+.shell[data-active-view="secret"] .secret-progress-head b{color:#58ff9a}
+.shell[data-active-view="secret"] .secret-progress-track{background:#0b3028}
+.shell[data-active-view="secret"] .secret-progress-track span{
+ background:linear-gradient(90deg,#0b9862,#39e6ff,#58ff9a);
+ box-shadow:0 0 14px #39e6ff66;
+}
+.shell[data-active-view="secret"] .secret-note{
+ border-color:#176c55;background:#071d1b;color:#a8cbbd;
+}
+.shell[data-active-view="secret"] .secret-note b{color:#58ff9a}
+@media(prefers-reduced-motion:reduce){.shell[data-active-view="secret"] .secret-panel::after{animation:none}}
