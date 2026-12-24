@@ -15,16 +15,20 @@ app.innerHTML = `
         <div><b>2. Pilih jenis kode dan tindakan</b><span>Pilih “Jadikan kode” untuk menyamarkan tulisan, atau “Kembalikan ke tulisan” untuk membaca kode.</span></div>
         <div><b>3. Proses dan simpan</b><span>Hasil akan muncul di kolom bawah. Unduh paket agar bisa dimasukkan kembali kapan saja.</span></div>
       </div>
-      <div class="secret-grid">
-        <label>Jenis kode<select id="secretFormat"><option value="binary">Bilangan biner (0 dan 1)</option><option value="base64">Kode Base64</option><option value="rot13">Kode ROT13</option></select></label>
-        <label>Apa yang ingin dilakukan?<select id="secretMode"><option value="encode">Jadikan tulisan sebagai kode</option><option value="decode">Kembalikan kode menjadi tulisan</option></select></label>
+      <div class="secret-mode-card">
+        <label class="secret-choice-label" for="secretMode">LANGKAH 1 · PILIH YANG INGIN KAMU LAKUKAN</label>
+        <select id="secretMode" class="secret-mode-select"><option value="encode">✍️  Saya punya pesan dan ingin mengubahnya menjadi kode</option><option value="decode">📖  Saya punya kode dan ingin membacanya menjadi pesan</option></select>
+        <div id="secretModeGuide" class="secret-mode-guide">Ketik pesan biasa, lalu pilih jenis kode yang ingin digunakan.</div>
       </div>
-      <label class="secret-label" for="secretInput">Kolom masukan</label>
-      <textarea id="secretInput" rows="5" placeholder="Ketik kalimat atau tempel kode yang ingin diproses…"></textarea>
+      <div class="secret-grid">
+        <label><span id="secretFormatLabel">LANGKAH 2 · PILIH KODE YANG AKAN DIBUAT</span><select id="secretFormat"><option value="binary">Bilangan biner (0 dan 1)</option><option value="base64">Kode Base64</option><option value="rot13">Kode ROT13</option></select></label>
+      </div>
+      <label class="secret-label" for="secretInput"><span id="secretInputLabel">LANGKAH 3 · TULIS PESAN BIASA</span></label>
+      <textarea id="secretInput" rows="5" placeholder="Contoh: Halo, apa kabar?"></textarea>
       <div class="actions secret-actions"><button class="btn primary" id="secretConvert">Ubah sekarang</button><label class="btn" for="secretFile">Masukkan file pesan</label><input id="secretFile" type="file" accept=".json,.txt,application/json,text/plain"><button class="btn" id="secretClear">Hapus isi</button></div>
       <div id="secretStatus" class="activity-hint" aria-live="polite">Belum ada pesan yang diproses.</div>
       <div class="secret-progress" id="secretProgress" hidden><div class="secret-progress-head"><span id="secretProgressLabel">Memproses…</span><b id="secretProgressValue">0%</b></div><div class="secret-progress-track" role="progressbar" aria-label="Kemajuan proses pesan" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="secretProgressBar"><span id="secretProgressFill"></span></div></div>
-      <label class="secret-label" for="secretOutput">Hasil perubahan</label><textarea id="secretOutput" rows="6" readonly placeholder="Tulisan atau kode hasil perubahan akan tampil di sini…"></textarea>
+      <label class="secret-label" for="secretOutput"><span id="secretOutputLabel">HASIL KODE · SIAP DISALIN ATAU DIUNDUH</span></label><textarea id="secretOutput" rows="6" readonly placeholder="Kode hasil perubahan akan tampil di sini…"></textarea>
       <div class="actions secret-actions"><button class="btn" id="secretCopy" disabled>Salin hasil</button><button class="btn" id="secretDownload" disabled>Unduh paket pesan</button><button class="btn" id="secretUseOutput" disabled>Pindahkan hasil ke masukan</button></div>
       <p class="secret-note"><b>Perhatian:</b> Bilangan biner, Base64, dan ROT13 adalah cara mengubah bentuk tulisan, bukan pengamanan rahasia yang kuat. Jangan gunakan untuk menyimpan kata sandi atau data penting.</p>
     </section>
@@ -93,7 +97,19 @@ async function processSecretMessage(){
 }
 document.querySelector('#secretMenuBtn').addEventListener('click',()=>document.querySelector('#secretMessages').scrollIntoView({behavior:'smooth',block:'start'}));
 document.querySelector('#secretConvert').addEventListener('click',processSecretMessage);
-document.querySelector('#secretMode').addEventListener('change',()=>{document.querySelector('#secretInput').placeholder=document.querySelector('#secretMode').value==='encode'?'Ketik tulisan yang ingin diubah menjadi kode…':'Tempel kode yang ingin dikembalikan menjadi tulisan…';});
+function updateSecretModeUI(){
+ const decoding=document.querySelector('#secretMode').value==='decode';
+ const formatNames={binary:'Bilangan biner (0 dan 1)',base64:'Kode Base64',rot13:'Kode ROT13'};
+ document.querySelector('#secretModeGuide').textContent=decoding?'Tempel kode yang kamu terima. Pilih jenis kode yang sesuai, lalu ubah menjadi pesan yang bisa dibaca.':'Ketik pesan biasa. Pilih bentuk kode yang kamu inginkan, lalu hasilnya bisa disalin atau diunduh.';
+ document.querySelector('#secretFormatLabel').textContent=decoding?'LANGKAH 2 · PILIH JENIS KODE YANG KAMU PUNYA':'LANGKAH 2 · PILIH KODE YANG AKAN DIBUAT';
+ document.querySelector('#secretInputLabel').textContent=decoding?'LANGKAH 3 · TEMPEL KODE DI SINI':'LANGKAH 3 · TULIS PESAN BIASA';
+ document.querySelector('#secretOutputLabel').textContent=decoding?'HASIL PESAN · SIAP DIBACA ATAU DISALIN':'HASIL KODE · SIAP DISALIN ATAU DIUNDUH';
+ document.querySelector('#secretInput').placeholder=decoding?(document.querySelector('#secretFormat').value==='binary'?'Contoh: 01001000 01101001':document.querySelector('#secretFormat').value==='base64'?'Tempel kode Base64 di sini':'Tempel kode ROT13 di sini'):'Contoh: Halo, apa kabar?';
+ document.querySelector('#secretOutput').placeholder=decoding?'Pesan yang sudah dibaca akan muncul di sini…':'Kode hasil perubahan akan tampil di sini…';
+}
+document.querySelector('#secretMode').addEventListener('change',updateSecretModeUI);
+document.querySelector('#secretFormat').addEventListener('change',updateSecretModeUI);
+updateSecretModeUI();
 document.querySelector('#secretClear').addEventListener('click',()=>{setSecretProgress(0,'',false);document.querySelector('#secretInput').value='';document.querySelector('#secretOutput').value='';document.querySelector('#secretStatus').textContent='Kolom sudah dikosongkan. Silakan mulai lagi.';['secretCopy','secretDownload','secretUseOutput'].forEach(id=>document.querySelector('#'+id).disabled=true);document.querySelector('#secretFile').value='';});
 document.querySelector('#secretCopy').addEventListener('click',async()=>{setSecretProgress(20,'Menyalin hasil');try{await navigator.clipboard.writeText(document.querySelector('#secretOutput').value);document.querySelector('#secretStatus').textContent='Hasil berhasil disalin.';setSecretProgress(100,'Penyalinan selesai');}catch(error){document.querySelector('#secretStatus').textContent='Salin otomatis tidak tersedia. Pilih hasil lalu salin secara manual.';setSecretProgress(100,'Salin manual diperlukan');}});
 document.querySelector('#secretDownload').addEventListener('click',()=>{setSecretProgress(25,'Menyiapkan paket unduhan');const payload={app:'AI Motion Analyzer - Secret Messages',version:1,format:document.querySelector('#secretFormat').value,contentType:document.querySelector('#secretMode').value==='encode'?'encoded':'decoded',content:document.querySelector('#secretOutput').value};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download='pesan-rahasia-'+payload.format+'.json';link.click();setSecretProgress(100,'Paket siap diunduh');setTimeout(()=>URL.revokeObjectURL(url),1000);});
