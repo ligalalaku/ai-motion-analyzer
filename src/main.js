@@ -149,6 +149,10 @@ function updateSecretModeUI(){
 }
 document.querySelector('#secretMode').addEventListener('change',updateSecretModeUI);
 document.querySelector('#secretFormat').addEventListener('change',updateSecretModeUI);
+function invalidateSecretResult(){document.querySelector('#secretOutput').value='';['secretCopy','secretDownload','secretUseOutput'].forEach(id=>document.querySelector('#'+id).disabled=true);}
+document.querySelector('#secretInput').addEventListener('input',invalidateSecretResult);
+document.querySelector('#secretMode').addEventListener('change',invalidateSecretResult);
+document.querySelector('#secretFormat').addEventListener('change',invalidateSecretResult);
 updateSecretModeUI();
 document.querySelector('#secretClear').addEventListener('click',()=>{setSecretProgress(0,'',false);document.querySelector('#secretInput').value='';document.querySelector('#secretOutput').value='';document.querySelector('#secretStatus').textContent='Kolom sudah dikosongkan. Silakan mulai lagi.';['secretCopy','secretDownload','secretUseOutput'].forEach(id=>document.querySelector('#'+id).disabled=true);document.querySelector('#secretFile').value='';});
 document.querySelector('#secretCopy').addEventListener('click',async()=>{setSecretProgress(20,'Menyalin hasil');try{await navigator.clipboard.writeText(document.querySelector('#secretOutput').value);document.querySelector('#secretStatus').textContent='Hasil berhasil disalin.';setSecretProgress(100,'Penyalinan selesai');}catch(error){document.querySelector('#secretStatus').textContent='Salin otomatis tidak tersedia. Pilih hasil lalu salin secara manual.';setSecretProgress(100,'Salin manual diperlukan');}});
@@ -187,7 +191,11 @@ async function runAes(){
  finally{btn.disabled=false;}
 }
 function updateAesUI(){const dec=document.querySelector('#aesMode').value==='decrypt';document.querySelector('#aesInputLabel').textContent=dec?'TEMPEL PAKET JSON TERENKRIPSI':'PESAN YANG AKAN DIENKRIPSI';document.querySelector('#aesInput').placeholder=dec?'Tempel seluruh isi paket JSON…':'Tulis pesan rahasia…';document.querySelector('#aesProcess').textContent=dec?'Dekripsi sekarang':'Enkripsi sekarang';}
-document.querySelector('#aesMode').addEventListener('change',updateAesUI);updateAesUI();
+document.querySelector('#aesMode').addEventListener('change',updateAesUI);
+function invalidateAesResult(){document.querySelector('#aesOutput').value='';['aesCopy','aesDownload','aesUse'].forEach(id=>document.querySelector('#'+id).disabled=true);}
+document.querySelector('#aesInput').addEventListener('input',invalidateAesResult);
+document.querySelector('#aesMode').addEventListener('change',invalidateAesResult);
+updateAesUI();
 
 document.querySelector('#aesPackageFile').addEventListener('change',async event=>{
  const file=event.target.files?.[0];if(!file)return;
@@ -214,7 +222,11 @@ document.querySelector('#aesUse').addEventListener('click',()=>{document.querySe
 
 function validateAesPackage(p){if(!p||p.app!=='AI Motion Analyzer - Secret Messages'||p.version!==1||p.format!=='aes-256-gcm'||p.kdf!=='PBKDF2-SHA-256'||p.iterations!==310000||typeof p.salt!=='string'||typeof p.iv!=='string'||typeof p.ciphertext!=='string')throw Error('Paket AES-256 tidak dikenali atau strukturnya tidak lengkap.');const salt=aesUnB64(p.salt),iv=aesUnB64(p.iv),cipher=aesUnB64(p.ciphertext);if(salt.length!==16||iv.length!==12||cipher.length<16)throw Error('Struktur paket AES-256 tidak valid.');return p;}
 function updateQrMode(){const aes=document.querySelector('#qrMode').value==='aes';document.querySelector('#qrInputLabel').textContent=aes?'PAKET AES-256 TERENKRIPSI (JSON)':'PESAN YANG AKAN DIBUAT MENJADI QR';document.querySelector('#qrInput').placeholder=aes?'Pilih paket JSON AES atau tempel seluruh isinya…':'Tulis pesan yang ingin dimasukkan ke QR…';}
-document.querySelector('#qrMode').addEventListener('change',updateQrMode);updateQrMode();
+document.querySelector('#qrMode').addEventListener('change',updateQrMode);
+function invalidateQrResult(){document.querySelector('#qrResult').hidden=true;}
+document.querySelector('#qrInput').addEventListener('input',invalidateQrResult);
+document.querySelector('#qrMode').addEventListener('change',invalidateQrResult);
+updateQrMode();
 document.querySelector('#qrPackageFile').addEventListener('change',async event=>{const file=event.target.files?.[0];if(!file)return;try{if(file.size>2*1024*1024)throw Error('Ukuran file maksimal 2 MB.');const raw=await file.text(),p=JSON.parse(raw);validateAesPackage(p);document.querySelector('#qrMode').value='aes';updateQrMode();document.querySelector('#qrInput').value=raw;document.querySelector('#qrFileName').textContent=file.name;document.querySelector('#qrStatus').textContent='Paket AES berhasil dimuat. Buat kode QR untuk membagikannya.';}catch(e){document.querySelector('#qrStatus').textContent='File tidak dapat dimuat: '+e.message;}event.target.value='';});
 document.querySelector('#qrGenerate').addEventListener('click',async()=>{const input=document.querySelector('#qrInput').value.trim(),mode=document.querySelector('#qrMode').value,status=document.querySelector('#qrStatus'),canvas=document.querySelector('#qrCanvas');try{if(!input)throw Error('Masukkan teks atau paket terlebih dahulu.');if(mode==='aes'){const p=JSON.parse(input);validateAesPackage(p);}if(new TextEncoder().encode(input).length>1800)throw Error('Isi terlalu panjang untuk QR yang mudah dipindai. Maksimal 1.800 byte UTF-8.');status.textContent='Membuat kode QR…';await QRCode.toCanvas(canvas,input,{errorCorrectionLevel:'M',margin:3,width:320,color:{dark:'#061b16',light:'#ffffff'}});document.querySelector('#qrResult').hidden=false;status.textContent='Kode QR berhasil dibuat. Pindai dengan kamera untuk menguji isinya.';}catch(e){document.querySelector('#qrResult').hidden=true;status.textContent='QR gagal dibuat: '+e.message;}});
 document.querySelector('#qrDownload').addEventListener('click',()=>{const canvas=document.querySelector('#qrCanvas'),a=document.createElement('a');a.href=canvas.toDataURL('image/png');a.download='secret-message-qr.png';a.click();});
@@ -229,7 +241,6 @@ function selectSecretTool(tool){
  document.querySelectorAll('.secret-tool-tab').forEach(button=>{const active=button.dataset.tool===tool;button.classList.toggle('active',active);button.setAttribute('aria-selected',String(active));});
  document.querySelectorAll('.secret-tool-panel').forEach(panel=>panel.classList.toggle('active',panel.id==='secretTool'+tool.charAt(0).toUpperCase()+tool.slice(1)));
  document.querySelector('#secretToolDescription').textContent=secretToolDescriptions[tool];
- if(tool==='history')renderSecretHistory();
 }
 document.querySelectorAll('.secret-tool-tab').forEach(button=>button.addEventListener('click',()=>selectSecretTool(button.dataset.tool)));
 selectSecretTool('encoding');
