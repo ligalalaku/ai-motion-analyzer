@@ -28,3 +28,5 @@ Pemrosesan video berlangsung di browser. Model AI diunduh saat pertama kali digu
 
 ## Batasan
 Ini masih prototipe, bukan alat diagnosis medis atau penilaian rehabilitasi. Sudut merupakan estimasi 2D dan dapat tidak akurat jika tubuh tertutup, pencahayaan buruk, atau sudut kamera tidak sesuai.
+
+Deployment source: GitHub Actions (GitHub Pages).
